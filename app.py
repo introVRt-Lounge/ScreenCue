@@ -1,0 +1,656 @@
+"""Movie Night Overlay — transparent branding, placement, and timers."""
+import sys
+import time
+import math
+from timing import Timeline
+from animations import STYLES, animation_frame
+from custom_images import ImageStore,ImageError
+from branding import compose, wordmark, tight_image, anchored_rect
+from pathlib import Path
+from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStandardPaths
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QFont
+from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
+    QPushButton, QSystemTrayIcon, QMenu, QHBoxLayout, QSlider, QLineEdit, QSpinBox, QFormLayout, QComboBox, QScrollArea, QColorDialog, QCheckBox, QFileDialog, QMessageBox)
+
+
+def app_icon():
+    pixmap = QPixmap(64, 64)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setBrush(QColor('#7048c6'))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawRoundedRect(2, 2, 60, 60, 14, 14)
+    painter.setPen(QColor('white'))
+    painter.setFont(QFont('Segoe UI', 24, QFont.Weight.Bold))
+    painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, 'M')
+    painter.end()
+    return QIcon(pixmap)
+
+
+class Overlay(QWidget):
+    def __init__(self, title, subtitle):
+        super().__init__(None, Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
+            | Qt.WindowType.WindowTransparentForInput
+            | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.title, self.subtitle = title, subtitle
+        self.selected_opacity = 1.0
+        self._fade_factor = 1.0
+        self.animation_style = 'Slide + fade'
+        self.motion_frame = None
+        self.temporary_title = None
+        self.heading_text = 'UP NEXT'
+        self.custom_logo = False
+        self.heading_color = '#65e5ff'
+        self.url_size = 100
+        self.server_url = 'tiny.cc/introVRt'
+        self.index = 0 if title != 'UP NEXT' else 1
+        self.logo = wordmark()
+        self.width_pixels = 220 if self.index == 0 else 240
+        self.anchor = 'bottom left'
+        self.horizontal = 6
+        self.vertical = 6
+        self.rebuild_content()
+
+    def rebuild_content(self):
+        # Determine the main-logo/title reference width independently of URL size.
+        content = self.temporary_title if self.temporary_title is not None else self.subtitle
+        baseline = compose(self.index, content, self.logo, self.server_url, self.url_size, heading_color=self.heading_color,heading_text=self.heading_text,custom_logo=self.custom_logo)
+        reference = int(baseline.text('layout_width'))
+        area = QApplication.primaryScreen().geometry()
+        room = max(120, area.width() - self.horizontal - 6)
+        max_width = max(160, int(room * reference / self.width_pixels))
+        self.composition = compose(self.index, content, self.logo, self.server_url,
+                                   self.url_size, max_width, self.heading_color,self.heading_text,self.custom_logo)
+        self.rescale()
+
+    def rescale(self):
+        reference = int(self.composition.text('layout_width') or self.composition.width())
+        scale = self.width_pixels / reference
+        from PySide6.QtCore import QSize
+        image = self.composition.scaled(QSize(max(1, round(self.composition.width()*scale)),
+                                              max(1, round(self.composition.height()*scale))),
+                                        Qt.AspectRatioMode.KeepAspectRatio,
+                                        Qt.TransformationMode.SmoothTransformation)
+        if self.custom_logo:
+            area = QApplication.primaryScreen().geometry()
+            if image.width()>area.width() or image.height()>area.height():
+                image = image.scaled(area.size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
+            self.content_scale = image.width()/self.composition.width()
+            self.rendered = image
+        else:
+            self.content_scale = self.width_pixels/reference
+            self.rendered = tight_image(image)
+        self.configure_canvas()
+        self.apply_placement()
+        self.update()
+
+    def configure_canvas(self):
+        self.motion_margin = 18 if self.motion_frame is not None and self.animation_style == 'Slide + fade' else 0
+        self.resize(self.rendered.width() + 2*self.motion_margin,
+                    self.rendered.height() + 2*self.motion_margin)
+
+    def apply_placement(self, area=None):
+        area = area if area is not None else QApplication.primaryScreen().geometry()
+        horizontal = min(self.horizontal, max(0, area.width() - self.rendered.width()))
+        vertical = min(self.vertical, max(0, area.height() - self.rendered.height()))
+        self.saved_art_rect = anchored_rect(area, self.rendered.size(), self.anchor, horizontal, vertical)
+        self.move(self.saved_art_rect.x()-self.motion_margin, self.saved_art_rect.y()-self.motion_margin)
+
+    def set_animation(self, frame):
+        self.motion_frame = frame
+        self._fade_factor = frame.heading if frame is not None else 1.0
+        self.configure_canvas()
+        self.apply_placement()
+        self.update()
+
+    def set_temporary_title(self, title):
+        if title != self.temporary_title:
+            self.temporary_title = title
+            self.rebuild_content()
+
+    def set_selected_opacity(self, percent):
+        self.selected_opacity = max(0, min(100, percent)) / 100.0
+        self.update()
+
+    def get_fade_factor(self):
+        return self._fade_factor
+
+    def set_fade_factor(self, value):
+        self._fade_factor = max(0.0, min(1.0, value))
+        self.update()
+
+    # Fade animations target this multiplier, never the saved opacity.
+    fade_factor = Property(float, get_fade_factor, set_fade_factor)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        frame = self.motion_frame
+        if frame is None:
+            painter.setOpacity(self.selected_opacity * self._fade_factor)
+            painter.drawImage(0, 0, self.rendered)
+            return
+        margin = self.motion_margin
+        if self.index == 0:
+            painter.setOpacity(self.selected_opacity * frame.heading)
+            painter.drawImage(QRectF(margin+frame.heading_offset[0], margin+frame.heading_offset[1],
+                                     self.rendered.width(), self.rendered.height()), self.rendered)
+        else:
+            reference = int(self.composition.text('layout_width'))
+            split = max(1, round(int(self.composition.text('heading_height')) * self.content_scale))
+            split = min(split, self.rendered.height())
+            for top, height, alpha, offset in [(0,split,frame.heading,frame.heading_offset),
+                    (split,self.rendered.height()-split,frame.body,frame.body_offset)]:
+                if height <= 0:
+                    continue
+                painter.setOpacity(self.selected_opacity * alpha)
+                painter.drawImage(QRectF(margin+offset[0],margin+top+offset[1],self.rendered.width(),height),
+                                  self.rendered,QRectF(0,top,self.rendered.width(),height))
+
+
+
+def user_settings_path():
+    folder = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)) / 'ScreenCue'
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / 'settings.ini'
+
+
+class Settings(QWidget):
+    def __init__(self, app, settings_path=None):
+        super().__init__()
+        self.app = app
+        self.preferences = QSettings(str(settings_path or user_settings_path()),
+                                     QSettings.Format.IniFormat)
+        self.image_store = ImageStore(Path(self.preferences.fileName()).parent)
+        self.setWindowTitle('ScreenCue — Settings')
+        self.setWindowIcon(app_icon())
+        self.resize(650, min(820, app.primaryScreen().availableGeometry().height() - 60))
+        self.timeline = Timeline()
+        self.overlays = [Overlay('IntroVRt Lounge', 'tiny.cc/introVRt'),
+                         Overlay('UP NEXT', '')]
+        outer = QVBoxLayout(self)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
+        layout.addWidget(QLabel('ScreenCue\nBranding, placement, and timers'))
+        layout.addWidget(QLabel('Overlays appear on the primary display and let clicks pass through.'))
+        form = QFormLayout()
+        saved_url = str(self.preferences.value('content/url', 'tiny.cc/introVRt'))
+        if saved_url == 'example.com':
+            saved_url = 'tiny.cc/introVRt'
+        self.url_input = QLineEdit(saved_url)
+        self.movie_input = QLineEdit(str(self.preferences.value('content/movie', '')))
+        self.heading_input = QLineEdit(str(self.preferences.value('content/heading','UP NEXT')))
+        self.url_input.setPlaceholderText('Your URL')
+        self.movie_input.setPlaceholderText('Blank skips scheduled announcements')
+        self.heading_input.setPlaceholderText('UP NEXT')
+        form.addRow('Logo URL', self.url_input)
+        form.addRow('Announcement heading', self.heading_input)
+        form.addRow('Movie title / announcement', self.movie_input)
+        layout.addLayout(form)
+        self.up_next_color_button = QPushButton()
+        self.up_next_color_button.setAccessibleName('Announcement heading accent color')
+        self.up_next_color_button.clicked.connect(self.pick_up_next_color)
+        layout.addWidget(self.up_next_color_button)
+        saved_color = QColor(str(self.preferences.value('appearance/up_next_color', '#65e5ff')))
+        self.set_up_next_color(saved_color if saved_color.isValid() else QColor('#65e5ff'))
+        self.url_input.textChanged.connect(self.update_content)
+        self.movie_input.textChanged.connect(self.update_content)
+        self.heading_input.textChanged.connect(self.update_content)
+        self.update_content()
+        self.enable_up_next = QCheckBox('Enable announcements (UP NEXT / custom heading)')
+        self.enable_up_next.setChecked(str(self.preferences.value('schedule/up_next_enabled', 'true')).lower() in ('true','1'))
+        self.timeline.set_up_next_enabled(self.enable_up_next.isChecked())
+        self.enable_up_next.toggled.connect(self.change_up_next_enabled)
+        layout.addWidget(self.enable_up_next)
+        self.test_both_button = QPushButton('Test both overlays')
+        self.test_both_button.setToolTip('Animated logo, 3-second hold, exit; 1-second gap; animated announcement, 3-second hold, exit. Timers are unchanged.')
+        self.test_both_button.clicked.connect(self.test_both)
+        layout.addWidget(self.test_both_button)
+        self.interval_inputs = []
+        self.duration_inputs = []
+        self.countdowns = []
+        self.preview_buttons = []
+        self.opacity_sliders = []
+        self.opacity_labels = []
+        self.anchor_inputs = []
+        self.horizontal_inputs = []
+        self.vertical_inputs = []
+        self.size_sliders = []
+        self.size_labels = []
+        self.url_size_sliders = []
+        self.url_size_labels = []
+        self.animation_inputs = []
+        self.image_thumbnails = []
+        self.image_labels = []
+        self.image_choices = []
+        for index, overlay in enumerate(self.overlays):
+            name = ('Logo + URL', 'Announcement + message + logo')[index]
+            image_row = QHBoxLayout()
+            thumbnail = QLabel()
+            thumbnail.setFixedSize(86,64)
+            thumbnail.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            thumbnail.setAccessibleName(f'Overlay {index+1} image thumbnail')
+            image_row.addWidget(thumbnail)
+            image_info = QVBoxLayout()
+            image_label = QLabel()
+            image_info.addWidget(image_label)
+            image_buttons = QHBoxLayout()
+            choose = QPushButton('Choose image')
+            choose.setToolTip('PNG, JPEG, or WebP. Artwork is copied locally and kept unchanged; transparency is preserved where present.')
+            restore = QPushButton('Restore default')
+            share = QPushButton('Use for both overlays')
+            share.setToolTip('Apply this artwork to both overlays; keep their sizes, positions, and opacity controls independent.')
+            choose.clicked.connect(lambda checked=False,i=index: self.choose_image(i))
+            restore.clicked.connect(lambda checked=False,i=index: self.set_image_choice(i,''))
+            share.clicked.connect(lambda checked=False,i=index: self.use_image_for_both(i))
+            for control in (choose,restore,share):image_buttons.addWidget(control)
+            image_info.addLayout(image_buttons)
+            image_row.addLayout(image_info)
+            layout.addLayout(image_row)
+            self.image_thumbnails.append(thumbnail)
+            self.image_labels.append(image_label)
+            self.image_choices.append(str(self.preferences.value(f'overlay{index+1}/image','')))
+            self.load_overlay_image(index)
+            controls = QHBoxLayout()
+            interval = QSpinBox()
+            interval.setRange(1, 1440)
+            interval.setSuffix(' min')
+            interval.setValue((15, 45)[index])
+            interval.setAccessibleName(f'{name} interval in minutes')
+            duration = QSpinBox()
+            duration.setRange(1, 600)
+            duration.setSuffix(' sec')
+            duration.setValue((15, 20)[index])
+            duration.setAccessibleName(f'{name} display duration in seconds')
+            controls.addWidget(QLabel(f'{name}: every'))
+            controls.addWidget(interval)
+            controls.addWidget(QLabel('show for'))
+            controls.addWidget(duration)
+            layout.addLayout(controls)
+            interval.valueChanged.connect(lambda value, i=index: self.change_interval(i, value))
+            duration.valueChanged.connect(lambda value, i=index: self.change_duration(i, value))
+            self.interval_inputs.append(interval)
+            self.duration_inputs.append(duration)
+            countdown = QLabel()
+            self.countdowns.append(countdown)
+            layout.addWidget(countdown)
+            button = QPushButton(f'Preview {name}')
+            self.preview_buttons.append(button)
+            button.clicked.connect(lambda checked=False, i=index: self.preview(i))
+            layout.addWidget(button)
+            label = QLabel()
+            slider = QSlider(Qt.Orientation.Horizontal)
+            slider.setRange(0, 100)
+            slider.setAccessibleName(f'Overlay {index + 1} opacity')
+            slider.setToolTip('0% invisible — 100% fully opaque')
+            label.setBuddy(slider)
+            row = QHBoxLayout()
+            row.addWidget(label)
+            row.addWidget(slider)
+            layout.addLayout(row)
+            self.opacity_sliders.append(slider)
+            self.opacity_labels.append(label)
+            slider.valueChanged.connect(lambda value, i=index: self.change_opacity(i, value))
+            try:
+                value = int(self.preferences.value(f'overlay{index + 1}/opacity', 100))
+            except (TypeError, ValueError):
+                value = 100
+            slider.setValue(max(0, min(100, value)))
+            self.change_opacity(index, slider.value())
+            position = QHBoxLayout()
+            anchor = QComboBox()
+            anchor.addItems(['Top left', 'Top right', 'Bottom left', 'Bottom right'])
+            anchor.setAccessibleName(f'{name} corner anchor')
+            anchor.setCurrentText(str(self.preferences.value(f'overlay{index + 1}/anchor', overlay.anchor)).capitalize())
+            horizontal = QSpinBox()
+            vertical = QSpinBox()
+            for control, axis in ((horizontal, 'horizontal'), (vertical, 'vertical')):
+                control.setRange(0, 16000)
+                control.setSuffix(' px')
+                control.setAccessibleName(f'{name} {axis} distance from corner')
+                control.setValue(self.read_int(f'overlay{index + 1}/{axis}', 6, 0, 16000))
+                control.setToolTip('Distance from the selected screen edge; limited to keep the overlay on screen.')
+            position.addWidget(QLabel('Corner'))
+            position.addWidget(anchor)
+            position.addWidget(QLabel('Horizontal'))
+            position.addWidget(horizontal)
+            position.addWidget(QLabel('Vertical'))
+            position.addWidget(vertical)
+            layout.addLayout(position)
+            size_row = QHBoxLayout()
+            size_label = QLabel()
+            size_slider = QSlider(Qt.Orientation.Horizontal)
+            size_slider.setRange(60, 1000)
+            size_slider.setAccessibleName(f'{name} overall size')
+            size_slider.setToolTip('Sets the main logo/title width. Enlarged URLs can extend beyond this width without shrinking the logo.')
+            size_slider.setValue(self.read_int(f'overlay{index + 1}/width', (220, 240)[index], 60, 1000))
+            size_row.addWidget(size_label)
+            size_row.addWidget(size_slider)
+            layout.addLayout(size_row)
+            self.anchor_inputs.append(anchor)
+            self.horizontal_inputs.append(horizontal)
+            self.vertical_inputs.append(vertical)
+            self.size_sliders.append(size_slider)
+            self.size_labels.append(size_label)
+            anchor.currentTextChanged.connect(lambda value, i=index: self.change_placement(i))
+            horizontal.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+            vertical.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+            size_slider.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+            self.change_placement(index)
+            url_row = QHBoxLayout()
+            url_label = QLabel()
+            url_slider = QSlider(Qt.Orientation.Horizontal)
+            url_slider.setRange(40, 300)
+            url_slider.setAccessibleName(f'Overlay {index + 1} URL size')
+            url_slider.setValue(self.read_int(f'overlay{index + 1}/url_size', 100, 40, 300))
+            url_slider.setToolTip('Scale only the URL and Discord icon; the logo and title sizes stay unchanged.')
+            url_row.addWidget(url_label)
+            url_row.addWidget(url_slider)
+            layout.addLayout(url_row)
+            self.url_size_sliders.append(url_slider)
+            self.url_size_labels.append(url_label)
+            url_slider.valueChanged.connect(lambda value, i=index: self.change_url_size(i, value))
+            self.change_url_size(index, url_slider.value())
+            animation_row = QHBoxLayout()
+            animation_row.addWidget(QLabel(f'Overlay {index + 1} animation style'))
+            animation = QComboBox()
+            animation.addItems(STYLES)
+            saved_style = str(self.preferences.value(f'overlay{index+1}/animation', 'Slide + fade'))
+            animation.setCurrentText(saved_style if saved_style in STYLES else 'Slide + fade')
+            overlay.animation_style = animation.currentText()
+            animation.setAccessibleName(f'Overlay {index + 1} animation style')
+            animation.currentTextChanged.connect(lambda value,i=index: self.change_animation(i,value))
+            self.animation_inputs.append(animation)
+            animation_row.addWidget(animation)
+            layout.addLayout(animation_row)
+        timer_controls = QHBoxLayout()
+        self.start_button = QPushButton('Start')
+        self.pause_button = QPushButton('Pause')
+        self.reset_button = QPushButton('Reset')
+        self.start_button.clicked.connect(self.start_timers)
+        self.pause_button.clicked.connect(self.pause_timers)
+        self.reset_button.clicked.connect(self.reset_timers)
+        for button in (self.start_button, self.pause_button, self.reset_button):
+            timer_controls.addWidget(button)
+        layout.addLayout(timer_controls)
+        layout.addWidget(QLabel('First appearance follows a full interval. Reset stops and restarts countdowns.'))
+        hide = QPushButton('Hide All')
+        hide.clicked.connect(self.hide_overlays)
+        layout.addWidget(hide)
+        self.status = QLabel('Closing settings keeps the app in the tray. Use Quit to exit.')
+        layout.addWidget(self.status)
+        quit_button = QPushButton('Quit')
+        quit_button.clicked.connect(app.quit)
+        layout.addWidget(quit_button)
+        self.tray = QSystemTrayIcon(app_icon(), self)
+        self.tray.setToolTip('ScreenCue')
+        menu = QMenu(self)
+        menu.addAction('Settings', self.open_settings)
+        menu.addAction('Hide All', self.hide_overlays)
+        menu.addSeparator()
+        menu.addAction('Quit', app.quit)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(self.tray_activated)
+        self.tray.show()
+        app.aboutToQuit.connect(self.cleanup)
+        self.tick_timer = QTimer(self)
+        self.tick_timer.setInterval(16)
+        self.tick_timer.timeout.connect(self.tick)
+        self.timeline.advance(time.monotonic())
+        self.tick_timer.start()
+        self.refresh_timer_labels()
+        app.primaryScreen().geometryChanged.connect(self.reposition_overlays)
+
+    def reposition_overlays(self, *args):
+        for overlay in self.overlays:
+            overlay.rebuild_content()
+
+    def read_int(self, key, default, low, high):
+        try:
+            return max(low, min(high, int(self.preferences.value(key, default))))
+        except (TypeError, ValueError):
+            return default
+
+    def load_overlay_image(self,index):
+        choice = self.image_choices[index]
+        warning = ''
+        try:
+            image = self.image_store.load(choice)
+        except (ImageError,OSError,ValueError):
+            image = None
+            warning = 'Saved image unavailable — using default'
+        overlay = self.overlays[index]
+        overlay.custom_logo = image is not None
+        overlay.logo = image if image is not None else wordmark()
+        overlay.rebuild_content()
+        self.image_labels[index].setText(warning or f'Overlay {index+1}: '+('Custom image' if overlay.custom_logo else 'IntroVRt Lounge default'))
+        self.image_thumbnails[index].setPixmap(QPixmap.fromImage(overlay.logo).scaled(86,64,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
+
+    def set_image_choice(self,index,choice):
+        self.image_choices[index] = choice
+        key = f'overlay{index+1}/image'
+        if choice:self.preferences.setValue(key,choice)
+        else:self.preferences.remove(key)
+        self.preferences.sync()
+        self.load_overlay_image(index)
+        if self.preferences.status()!=QSettings.Status.NoError:
+            self.image_labels[index].setText('Image changed, but settings could not be saved')
+
+    def select_image_file(self,index,path):
+        try:
+            choice,image = self.image_store.import_image(path)
+        except (ImageError,OSError) as error:
+            QMessageBox.warning(self,'Image could not be selected',str(error))
+            return False
+        self.set_image_choice(index,choice)
+        return True
+
+    def choose_image(self,index):
+        filename,_ = QFileDialog.getOpenFileName(self,'Choose overlay image',
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation),
+            'Images (*.png *.jpg *.jpeg *.webp)')
+        if filename:self.select_image_file(index,filename)
+
+    def use_image_for_both(self,index):
+        choice = self.image_choices[index]
+        if choice:
+            try:self.image_store.load(choice)
+            except (ImageError,OSError,ValueError):
+                QMessageBox.warning(self,'Image unavailable','Choose an available image first, or restore the default.')
+                return
+        for target in (0,1):self.set_image_choice(target,choice)
+
+    def change_placement(self, index):
+        overlay = self.overlays[index]
+        overlay.anchor = self.anchor_inputs[index].currentText().lower()
+        overlay.horizontal = self.horizontal_inputs[index].value()
+        overlay.vertical = self.vertical_inputs[index].value()
+        overlay.width_pixels = self.size_sliders[index].value()
+        self.size_labels[index].setText(f'Overlay {index + 1} width: {overlay.width_pixels} px')
+        overlay.rebuild_content()
+        for key, value in (('anchor', overlay.anchor), ('horizontal', overlay.horizontal),
+                           ('vertical', overlay.vertical), ('width', overlay.width_pixels)):
+            self.preferences.setValue(f'overlay{index + 1}/{key}', value)
+        self.preferences.sync()
+        if self.preferences.status() != QSettings.Status.NoError:
+            self.size_labels[index].setText(f'Overlay {index + 1} width: {overlay.width_pixels} px (save failed)')
+
+    def set_up_next_color(self, color):
+        color = QColor(color)
+        if not color.isValid():
+            return
+        color.setAlpha(255)
+        value = color.name()
+        self.overlays[1].heading_color = value
+        self.up_next_color_button.setText(f'Heading color: {value.upper()} — click to change')
+        self.up_next_color_button.setStyleSheet(f'border-left: 12px solid {value}; padding: 6px;')
+        self.overlays[1].rebuild_content()
+        self.preferences.setValue('appearance/up_next_color', value)
+        self.preferences.sync()
+        if self.preferences.status() != QSettings.Status.NoError:
+            self.up_next_color_button.setText(f'Heading color: {value.upper()} (save failed)')
+
+    def pick_up_next_color(self):
+        selected = QColorDialog.getColor(QColor(self.overlays[1].heading_color), self, 'Choose announcement heading color')
+        if selected.isValid():
+            self.set_up_next_color(selected)
+
+    def change_url_size(self, index, value):
+        self.overlays[index].url_size = value
+        self.url_size_labels[index].setText(f'Overlay {index + 1} URL size: {value}%')
+        self.overlays[index].rebuild_content()
+        self.preferences.setValue(f'overlay{index + 1}/url_size', value)
+        self.preferences.sync()
+        if self.preferences.status() != QSettings.Status.NoError:
+            self.url_size_labels[index].setText(f'Overlay {index + 1} URL size: {value}% (save failed)')
+
+    def change_opacity(self, index, value):
+        self.overlays[index].set_selected_opacity(value)
+        self.opacity_labels[index].setText(f'Overlay {index + 1} opacity: {value}%')
+        self.preferences.setValue(f'overlay{index + 1}/opacity', value)
+        self.preferences.sync()
+        if self.preferences.status() != QSettings.Status.NoError:
+            self.opacity_labels[index].setText(f'Overlay {index + 1} opacity: {value}% (save failed)')
+
+    def update_content(self):
+        self.overlays[0].subtitle = self.url_input.text()
+        self.overlays[1].subtitle = self.movie_input.text()
+        self.overlays[1].heading_text = self.heading_input.text()
+        self.timeline.movie_title = self.movie_input.text()
+        self.overlays[1].server_url = self.url_input.text()
+        for overlay in self.overlays:
+            overlay.rebuild_content()
+        self.preferences.setValue('content/url', self.url_input.text())
+        self.preferences.setValue('content/movie', self.movie_input.text())
+        self.preferences.setValue('content/heading', self.heading_input.text())
+        self.preferences.sync()
+
+    def change_animation(self, index, value):
+        self.overlays[index].animation_style = value
+        self.preferences.setValue(f'overlay{index+1}/animation', value)
+        self.preferences.sync()
+        self.render_timeline()
+
+    def change_up_next_enabled(self, enabled):
+        self.tick()
+        self.timeline.set_up_next_enabled(enabled)
+        self.preferences.setValue('schedule/up_next_enabled', enabled)
+        self.preferences.sync()
+        self.render_timeline()
+
+    def test_both(self):
+        self.tick()
+        if self.timeline.start_test([overlay.animation_style for overlay in self.overlays]):
+            self.status.setText('Testing both overlays — schedules are unchanged. Hide All cancels immediately.')
+        self.render_timeline()
+
+    def change_interval(self, index, minutes):
+        self.tick()
+        self.timeline.set_interval(index, minutes * 60)
+        self.refresh_timer_labels()
+
+    def change_duration(self, index, seconds):
+        self.timeline.durations[index] = seconds
+
+    def start_timers(self):
+        self.tick()
+        self.timeline.start()
+        self.render_timeline()
+
+    def pause_timers(self):
+        self.tick()
+        self.timeline.pause_resume()
+        self.refresh_timer_labels()
+
+    def reset_timers(self):
+        self.tick()
+        self.timeline.reset()
+        self.render_timeline()
+
+    def preview(self, index):
+        self.tick()
+        if not self.timeline.preview(index):
+            self.status.setText('Preview skipped: enter a movie title / announcement, or wait for the scheduled appearance to finish.')
+        else:
+            self.status.setText('Preview only — countdowns and future schedules are unchanged.')
+        self.render_timeline()
+
+    def tick(self):
+        self.timeline.advance(time.monotonic())
+        self.render_timeline()
+
+    def render_timeline(self):
+        active = self.timeline.display_active
+        for index, overlay in enumerate(self.overlays):
+            title = active.temporary_title if active and active.index == index else None
+            overlay.set_temporary_title(title)
+            if active and active.index == index:
+                overlay.set_animation(animation_frame(index, overlay.animation_style, active.age, active.duration))
+                overlay.show()
+            else:
+                overlay.hide()
+                overlay.set_animation(None)
+        busy = self.timeline.test_sequence is not None or bool(self.timeline.queue) or bool(self.timeline.active and not self.timeline.active.preview)
+        self.test_both_button.setEnabled(not busy)
+        self.refresh_timer_labels()
+
+    def refresh_timer_labels(self):
+        for index, label in enumerate(self.countdowns):
+            seconds = math.ceil(self.timeline.remaining(index))
+            minutes, seconds = divmod(seconds, 60)
+            name = ('Logo + URL', 'Announcement')[index]
+            suffix = ' • disabled' if index == 1 and not self.timeline.up_next_enabled else (' • blank message: appearances skipped' if index == 1 and not self.movie_input.text().strip() else '')
+            label.setText(f'{name}: {minutes:02d}:{seconds:02d} • {self.timeline.state}{suffix}')
+        self.start_button.setEnabled(self.timeline.state == 'stopped')
+        self.pause_button.setEnabled(self.timeline.state != 'stopped')
+        self.pause_button.setText('Resume' if self.timeline.state == 'paused' else 'Pause')
+
+    def hide_overlays(self):
+        self.timeline.hide_all()
+        self.render_timeline()
+
+    def open_settings(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def tray_activated(self, reason):
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self.open_settings()
+
+    def closeEvent(self, event):
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            event.ignore()
+            self.hide()
+        else:
+            self.app.quit()
+
+    def cleanup(self):
+        self.tick_timer.stop()
+        self.hide_overlays()
+        self.tray.hide()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName('ScreenCue')
+    app.setApplicationVersion('0.1.1-beta')
+    app.setQuitOnLastWindowClosed(False)
+    if len(sys.argv) > 1 and sys.argv[1] == '--package-check':
+        from packaged_checks import run_package_checks
+        return run_package_checks(app, sys.argv[2:])
+    settings = Settings(app)
+    settings.show()
+    return app.exec()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,5 @@
+Unmodified Oxanium Medium from the Oxanium Project.
+Oxanium-Medium.ttf: https://raw.githubusercontent.com/sevmeyer/oxanium/master/fonts/ttf/Oxanium-Medium.ttf
+OFL.txt: https://raw.githubusercontent.com/sevmeyer/oxanium/master/OFL.txt
+License: SIL Open Font License 1.1; retain OFL.txt with distributed copies.
+SHA256: d0676de4894cd22591b4bb538dae5b8e06c44e0fb943300a7cff3945fe643689

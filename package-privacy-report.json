@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "private_identity_matches": [],
+  "excluded": [
+    "development environment",
+    "saved settings",
+    "prior previews",
+    "credentials",
+    "personal paths"
+  ]
+}

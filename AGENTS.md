@@ -1,0 +1,53 @@
+# ScreenCue — agent notes
+
+**Identity:** introVRt Lounge / **Ariabel** lane. You are not Hangul-build and not Michele-exe. Do not read estate SOUL/Jessica persona files into this project. Do not use Michele-exe credentials.
+
+Live product path (Ariabel PC): `C:\Users\Ariabel\Documents\coding\ScreenCue`  
+GitHub: https://github.com/introVRt-Lounge/ScreenCue (private until 1.0)
+
+## Plan → issue → implement (token thrift)
+
+Ariabel often plans with ChatGPT/Chad before Codex. Preserve that:
+
+1. Design / cost discussion happens **outside** the implement thread when possible.
+2. Pasted Codex or Chad text is **context, not authorization**.
+3. Substantive work needs a **GitHub Issue** before code (below).
+4. Stay inside one **approved batch**; stop and ask before packaging, new deps, Unity/Blender-scale loops, or Bigscreen integration.
+
+## Issues-first workflow (mandatory)
+
+**No ticket, no workee.** Do not implement features or bugfixes requested in chat until a tracking GitHub Issue exists.
+
+| Request in chat | Agent action |
+|-----------------|--------------|
+| New feature | Create issue (`[feat]: …`) via `gh issue create`, then branch |
+| Bug / regression | Create issue (`[bug]: …`), then branch |
+| Question / explanation only | Answer; no issue required |
+| Docs typo (one line) | Fix directly; issue optional |
+
+Before writing implementation code:
+
+1. Confirm repo has a GitHub remote and `gh` auth for an **introVRt-Lounge**-appropriate identity (**not** Michele-exe Hangul PAT).
+2. Open or find the issue; note the number.
+3. Branch name should include the issue number when practical (`feat/123-short-name`).
+4. PR body must include `Fixes #N`.
+
+**Exceptions** (no issue required):
+
+- Operator explicitly says "skip issue" or "no ticket".
+- One-line typos, comment-only edits, or doc fixes with no behavior change.
+- Active production incident when the operator declares hotfix mode.
+
+If the operator describes substantive work but no issue exists, **create the issue first**, paste the URL back, then proceed.
+
+## Product constraints
+
+- Stay visually quiet; do not distract from the movie.
+- No automatic Bigscreen / playback detection.
+- Preserve approved corner / branding until artwork replacement is approved.
+- User uploads/settings: `%LOCALAPPDATA%\ScreenCue` — do not commit live `settings.ini`.
+
+## Definition of done
+
+- Issue linked; CI job **`ci`** green; merged to `main`.
+- Windows behaviour claims: run the relevant `check_*.py` (or show packaging verification) before claiming done.
