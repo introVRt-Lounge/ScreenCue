@@ -4,8 +4,11 @@ title = "ScreenCue gitleaks config"
 useDefault = true
 
 [[allowlists]]
-description = "Examples and docs"
+description = "Examples, docs, and asset content-hash snapshots (hashes false-positive as discord tokens)"
 paths = [
   '''settings\.example\.ini$''',
   '''^\.github/''',
+  '''appearance-v4-before\.json$''',
+  '''readability-v2-original-assets\.json$''',
+  '''beta-011-baseline\.json$''',
 ]

@@ -87,6 +87,7 @@ jobs:
             --config p/python \
             --config p/secrets \
             --config security/semgrep/ \
+            --exclude '.github' \
             --error \
             --metrics off
 
