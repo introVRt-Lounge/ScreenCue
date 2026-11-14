@@ -1,0 +1,34 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local operator / agent trees
+.agents/
+.claude/
+.codex/
+.cursor/
+.skills/
+.idea/
+.vscode/
+
+# User runtime (app stores live prefs under %LOCALAPPDATA%\ScreenCue)
+settings.ini
+
+# Packaging scratch (keep scripts; drop build trees and ZIPs)
+package-build/
+package-staging/
+package-verification/
+release/*.zip
+release/*.sha256
+release/ScreenCue/
+release/0.*/
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
