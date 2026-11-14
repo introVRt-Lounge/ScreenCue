@@ -1,0 +1,26 @@
+name: Feature request
+description: Propose a ScreenCue improvement
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What Friday-night friction are we solving?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Desired behaviour; keep overlays quiet and non-distracting.
+    validations:
+      required: true
+  - type: checkboxes
+    id: identity
+    attributes:
+      label: Identity
+      options:
+        - label: This is introVRt Lounge / Ariabel-lane work 
+          required: true

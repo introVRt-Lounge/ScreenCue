@@ -1,0 +1,111 @@
+# Copy to: .github/workflows/dependabot-auto-merge.yml
+#
+# Free-private Dependabot merge-on-green (perfect-github Tier C / I+).
+#
+# Why workflow_run (not pull_request + gh pr merge --auto):
+# - Free private → no branch protection / required checks.
+# - Without required checks, `gh pr merge --auto` merges immediately (before CI).
+# - A job on the Dependabot pull_request event gets a read-only GITHUB_TOKEN and
+#   no Actions secrets, so it cannot merge the PRs it exists for.
+# - workflow_run runs from default branch after CI completes, with write privileges.
+#
+# Deploy-on-push: merge with an owner PAT Actions secret so the resulting push to
+# main triggers Ship / deploy workflows. GITHUB_TOKEN merges do NOT fire
+# downstream workflows (GitHub anti-loop). If you only need the merge (no Ship),
+# secrets.GITHUB_TOKEN is enough — change MERGE_PAT below.
+#
+# This workflow only exists on the default branch — its bootstrap PR will not
+# exercise it. First real run is the next Dependabot PR after this lands on main.
+#
+# Skill: perfect-github-setup-and-operation.
+
+name: Dependabot auto-merge
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+  actions: read
+
+jobs:
+  merge-on-green:
+    name: merge-on-green
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve PR for the commit CI validated
+        id: pr
+        env:
+          # Prefer owner PAT when present (same secret as merge step).
+          GH_TOKEN: ${{ secrets.MERGE_GITHUB_PAT || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # workflow_run.pull_requests is empty for Dependabot; resolve by head SHA.
+          number=$(gh api "repos/${REPO}/commits/${HEAD_SHA}/pulls" \
+            --jq '.[0].number // empty')
+          if [ -z "${number}" ]; then
+            echo "No open/associated PR for ${HEAD_SHA}; nothing to merge."
+            echo "merge=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          meta=$(gh pr view "$number" --repo "$REPO" \
+            --json number,state,author,labels,headRefOid,url)
+          echo "$meta" | jq -c .
+          state=$(echo "$meta" | jq -r .state)
+          author=$(echo "$meta" | jq -r .author.login)
+          head=$(echo "$meta" | jq -r .headRefOid)
+          labels=$(echo "$meta" | jq -r '[.labels[].name] | join(",")')
+          if [ "$state" != "OPEN" ]; then
+            echo "PR #${number} is ${state}; skip."
+            echo "merge=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$head" != "$HEAD_SHA" ]; then
+            echo "PR head moved (${head} != ${HEAD_SHA}); wait for next CI."
+            echo "merge=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          is_dependabot=false
+          # Prefer string compare — bare [bot] in a case pattern is a char class.
+          if [ "$author" = "dependabot[bot]" ] || [ "$author" = "app/dependabot" ] || [[ "$author" == *dependabot* ]]; then
+            is_dependabot=true
+          fi
+          has_automerge=false
+          echo "$labels" | tr ',' '\n' | grep -qx 'automerge' && has_automerge=true || true
+          if [ "$is_dependabot" != true ] && [ "$has_automerge" != true ]; then
+            echo "PR #${number} author=${author} labels=${labels}; not Dependabot and no automerge label."
+            echo "merge=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "number=${number}" >> "$GITHUB_OUTPUT"
+          echo "merge=true" >> "$GITHUB_OUTPUT"
+          echo "url=$(echo "$meta" | jq -r .url)" >> "$GITHUB_OUTPUT"
+
+      - name: Squash-merge exact CI commit
+        if: steps.pr.outputs.merge == 'true'
+        env:
+          # Owner PAT so push to main fires Ship/deploy. Rename per repo
+          # (e.g. ORG_DEPLOY_GITHUB_PAT). Fall back only if deploy-on-push is unused.
+          GH_TOKEN: ${{ secrets.MERGE_GITHUB_PAT || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR" --repo "$REPO" --squash --delete-branch \
+            --match-head-commit "$HEAD_SHA"
+          echo "Merged PR #${PR} @ ${HEAD_SHA}."

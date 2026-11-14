@@ -1,0 +1,7 @@
+rules:
+  - id: screencue-no-hardcoded-discord-token
+    message: Possible Discord bot token shape in source — use env / local config, not git.
+    languages: [python]
+    severity: ERROR
+    patterns:
+      - pattern-regex: 'MT[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{20,}'

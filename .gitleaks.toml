@@ -1,0 +1,11 @@
+title = "ScreenCue gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Examples and docs"
+paths = [
+  '''settings\.example\.ini$''',
+  '''^\.github/''',
+]

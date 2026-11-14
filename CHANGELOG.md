@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- GitHub home under `introVRt-Lounge/ScreenCue` (private pre-1.0).
+- Governance baseline: CONTRIBUTING, AGENTS (issues-first), SECURITY, CI security gates.
+
+## [0.1.1-beta] - 2026-11-10
+
+### Added
+
+- Custom images / flexible announcements.
+- Packaged Windows x64 ZIP verification notes.
+
+## [0.1.0-beta] - 2026-11-10
+
+### Added
+
+- Initial ScreenCue overlay: timers, branding, animations, tray settings, PyInstaller package.
