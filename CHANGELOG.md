@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-21
+
 ### Added
 
 - Settings Tonight hub with sidebar (Tonight / Logo / Announcement / About), cinema-house placement previews (seats + glowing screen), quiet dark chrome, branded tray glyph.
@@ -17,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - End-user distribution no longer uses portable ZIP releases.
+- Placement preview locks overlays to the plate screen plane after cover-crop (no branding on seats).
 
 ### Added (earlier)
 
