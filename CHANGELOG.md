@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-21
+
+### Added
+
+- Tonight hub cinema house view compositing logo + announcement cues on the film plane.
+- `scripts/install-local.ps1` for silent Velopack apply on Teemo (no Setup clicks).
+
 ## [0.1.4] - 2026-11-21
 
 ### Added

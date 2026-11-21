@@ -51,6 +51,8 @@ If the operator describes substantive work but no issue exists, **create the iss
 
 End-user install/update is **Velopack Setup.exe only** (`scripts/build-velopack.ps1`, tag-gated `v*` workflow). Do not reintroduce a ZIP release path.
 
+**Teemo / local apply:** never leave an interactive Setup dialog for a human to click. After `build-velopack.ps1`, run `scripts/install-local.ps1` (uses `Update.exe apply --silent` or `Setup.exe --silent`).
+
 ## Definition of done
 
 - Issue linked; CI job **`ci`** green; merged to `main`.
