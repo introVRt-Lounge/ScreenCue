@@ -23,6 +23,7 @@ settings.ini
 package-build/
 package-staging/
 package-verification/
+artifacts/
 release/*.zip
 release/*.sha256
 release/ScreenCue/

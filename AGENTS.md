@@ -47,6 +47,10 @@ If the operator describes substantive work but no issue exists, **create the iss
 - Preserve approved corner / branding until artwork replacement is approved.
 - User uploads/settings: `%LOCALAPPDATA%\ScreenCue` — do not commit live `settings.ini`.
 
+## Releases
+
+End-user install/update is **Velopack Setup.exe only** (`scripts/build-velopack.ps1`, tag-gated `v*` workflow). Do not reintroduce a ZIP release path.
+
 ## Definition of done
 
 - Issue linked; CI job **`ci`** green; merged to `main`.

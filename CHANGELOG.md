@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Velopack-only Windows install/update path (Setup.exe + GitHub Releases), tag-gated `v*` workflow.
+- Tray About / Credits / Feedback, What's New (GitHub release notes), and Check for updates.
+- Label sync workflow + README single-install story with Lounge links.
+
+### Changed
+
+- End-user distribution no longer uses portable ZIP releases.
+
+### Added (earlier)
+
 - GitHub home under `introVRt-Lounge/ScreenCue` (private pre-1.0).
 - Governance baseline: CONTRIBUTING, AGENTS (issues-first), SECURITY, CI security gates.
 
