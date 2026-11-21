@@ -7,10 +7,45 @@ from animations import STYLES, animation_frame
 from custom_images import ImageStore,ImageError
 from branding import compose, wordmark, tight_image, anchored_rect
 from pathlib import Path
-from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStandardPaths
+from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStandardPaths, QThread, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QFont
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
     QPushButton, QSystemTrayIcon, QMenu, QHBoxLayout, QSlider, QLineEdit, QSpinBox, QFormLayout, QComboBox, QScrollArea, QColorDialog, QCheckBox, QFileDialog, QMessageBox)
+
+from about_dialog import show_about as open_about_dialog
+from app_update import (
+    bootstrap_velopack,
+    check_for_updates,
+    download_and_apply,
+    fetch_release_notes,
+    is_velopack_installed,
+    open_releases_page,
+    update_target_version,
+)
+from app_version import APP_VERSION
+from whats_new_dialog import show_whats_new as open_whats_new_dialog
+
+
+class _ReleaseNotesWorker(QThread):
+    finished_ok = Signal(object)
+    finished_err = Signal(str)
+
+    def run(self):
+        try:
+            self.finished_ok.emit(fetch_release_notes())
+        except Exception as err:  # pragma: no cover - UI path
+            self.finished_err.emit(str(err))
+
+
+class _UpdateCheckWorker(QThread):
+    finished_ok = Signal(object)
+    finished_err = Signal(str)
+
+    def run(self):
+        try:
+            self.finished_ok.emit(check_for_updates())
+        except Exception as err:  # pragma: no cover - UI path
+            self.finished_err.emit(str(err))
 
 
 def app_icon():
@@ -390,17 +425,23 @@ class Settings(QWidget):
         quit_button = QPushButton('Quit')
         quit_button.clicked.connect(app.quit)
         layout.addWidget(quit_button)
+        # Custom pixmap icon (not live SystemIcons) - Windows blanks SystemIcons when assigned raw.
         self.tray = QSystemTrayIcon(app_icon(), self)
         self.tray.setToolTip('ScreenCue')
         menu = QMenu(self)
         menu.addAction('Settings', self.open_settings)
         menu.addAction('Hide All', self.hide_overlays)
         menu.addSeparator()
+        menu.addAction('Check for updates…', self.check_for_updates_interactive)
+        menu.addAction("What's New…", self.show_whats_new)
+        menu.addAction('About…', self.show_about)
+        menu.addSeparator()
         menu.addAction('Quit', app.quit)
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(self.tray_activated)
         self.tray.show()
         app.aboutToQuit.connect(self.cleanup)
+        QTimer.singleShot(2500, self.check_for_updates_quiet)
         self.tick_timer = QTimer(self)
         self.tick_timer.setInterval(16)
         self.tick_timer.timeout.connect(self.tick)
@@ -618,6 +659,7 @@ class Settings(QWidget):
         self.render_timeline()
 
     def open_settings(self):
+        # Double-click / Settings: open or foreground the settings window.
         self.showNormal()
         self.raise_()
         self.activateWindow()
@@ -625,6 +667,86 @@ class Settings(QWidget):
     def tray_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
             self.open_settings()
+
+    def show_about(self):
+        open_about_dialog(self)
+
+    def show_whats_new(self):
+        worker = _ReleaseNotesWorker(self)
+        self._notes_worker = worker
+
+        def ok(notes):
+            open_whats_new_dialog(notes, self)
+
+        def err(message):
+            QMessageBox.warning(self, "What's New", f'Could not load release notes.\n{message}')
+
+        worker.finished_ok.connect(ok)
+        worker.finished_err.connect(err)
+        worker.start()
+
+    def check_for_updates_quiet(self):
+        if not is_velopack_installed():
+            return
+        worker = _UpdateCheckWorker(self)
+        self._quiet_update_worker = worker
+
+        def ok(update):
+            if update is None:
+                return
+            ver = update_target_version(update)
+            try:
+                self.tray.showMessage(
+                    'Update available',
+                    f'ScreenCue {ver} is ready. Use tray → Check for updates…',
+                    QSystemTrayIcon.MessageIcon.Information,
+                    5000,
+                )
+            except Exception:
+                pass
+
+        worker.finished_ok.connect(ok)
+        worker.finished_err.connect(lambda _message: None)
+        worker.start()
+
+    def check_for_updates_interactive(self):
+        if not is_velopack_installed():
+            answer = QMessageBox.question(
+                self,
+                'ScreenCue',
+                'This copy was not installed via Setup.exe (dev run or side-by-side publish).\n\n'
+                'Open GitHub Releases to download the installer?',
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                open_releases_page()
+            return
+
+        worker = _UpdateCheckWorker(self)
+        self._update_worker = worker
+
+        def ok(update):
+            if update is None:
+                QMessageBox.information(self, 'ScreenCue', 'You are up to date.')
+                return
+            ver = update_target_version(update)
+            answer = QMessageBox.question(
+                self,
+                'Update available',
+                f'ScreenCue {ver} is available. Download and restart now?',
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            try:
+                download_and_apply(update)
+            except Exception as err:
+                QMessageBox.warning(self, 'Update failed', str(err))
+
+        def err(message):
+            QMessageBox.warning(self, 'Update check failed', message)
+
+        worker.finished_ok.connect(ok)
+        worker.finished_err.connect(err)
+        worker.start()
 
     def closeEvent(self, event):
         if QSystemTrayIcon.isSystemTrayAvailable():
@@ -640,9 +762,10 @@ class Settings(QWidget):
 
 
 def main():
+    bootstrap_velopack()
     app = QApplication(sys.argv)
     app.setApplicationName('ScreenCue')
-    app.setApplicationVersion('0.1.1-beta')
+    app.setApplicationVersion(APP_VERSION)
     app.setQuitOnLastWindowClosed(False)
     if len(sys.argv) > 1 and sys.argv[1] == '--package-check':
         from packaged_checks import run_package_checks

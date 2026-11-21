@@ -1,3 +1,5 @@
+# DEPRECATED: legacy ZIP finalize.
+# End-user distribution is Velopack Setup.exe only (scripts/build-velopack.ps1).
 from pathlib import Path
 import shutil,json,hashlib,zipfile,marshal,types,re
 from PyInstaller.archive.readers import CArchiveReader
