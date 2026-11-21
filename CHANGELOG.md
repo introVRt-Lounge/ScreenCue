@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-11-21
+
+### Changed
+
+- Logo/Announcement previews play the selected animation; Tonight plays cues sequentially (never stacked).
+
 ## [0.1.5] - 2026-11-21
 
 ### Added
