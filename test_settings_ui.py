@@ -30,7 +30,7 @@ class SettingsUiTests(unittest.TestCase):
 
     def test_nav_has_tonight_logo_announcement_about(self):
         labels = [self.window.nav.item(i).text() for i in range(self.window.nav.count())]
-        self.assertEqual(labels, ["Tonight", "Logo", "Announcement", "About"])
+        self.assertEqual(labels, ["Tonight", "Logo", "Announcement", "Config", "About"])
 
     def test_tonight_hub_has_transport_above_fold(self):
         self.assertTrue(self.window.start_button.isVisibleTo(self.window.tonight_page))
