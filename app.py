@@ -274,6 +274,8 @@ class Settings(QWidget):
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
 
         self.tonight_page = QWidget()
+        self.tonight_page.setObjectName('TonightPage')
+        self.tonight_page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         tonight = QVBoxLayout(self.tonight_page)
         tonight.setContentsMargins(24, 20, 24, 20)
         tonight.setSpacing(12)
@@ -347,6 +349,8 @@ class Settings(QWidget):
             self.pages.addWidget(page)
 
         about_host = QWidget()
+        about_host.setObjectName('AboutHost')
+        about_host.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         about_layout = QVBoxLayout(about_host)
         about_layout.setContentsMargins(0, 0, 0, 0)
         embedded = AboutDialog(about_host, embedded=True)
@@ -388,6 +392,8 @@ class Settings(QWidget):
     def _build_overlay_page(self, index, overlay):
         name = ('Logo + URL', 'Announcement')[index]
         page = QWidget()
+        page.setObjectName('OverlayPage')
+        page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         outer = QHBoxLayout(page)
         outer.setContentsMargins(16, 16, 16, 16)
         outer.setSpacing(16)
@@ -399,7 +405,10 @@ class Settings(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet('QScrollArea { background: #1a1d24; border: none; }')
         controls_host = QWidget()
+        controls_host.setObjectName('ControlsHost')
+        controls_host.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         layout = QVBoxLayout(controls_host)
         layout.setSpacing(10)
         scroll.setWidget(controls_host)
@@ -900,6 +909,11 @@ class Settings(QWidget):
 def main():
     bootstrap_velopack()
     app = QApplication(sys.argv)
+    # Fusion honors dark stylesheet Base fills; Windows native ignores them.
+    from PySide6.QtWidgets import QStyleFactory
+    fusion = QStyleFactory.create('Fusion')
+    if fusion is not None:
+        app.setStyle(fusion)
     app.setApplicationName('ScreenCue')
     app.setApplicationVersion(APP_VERSION)
     app.setQuitOnLastWindowClosed(False)
