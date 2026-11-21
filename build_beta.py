@@ -100,6 +100,7 @@ args = [
 ]
 for file, destination in [
     ("wordmark-original-readability-v4.png", "assets"),
+    ("cinema-stage-plate.jpg", "assets"),
     ("discord.svg", "assets"),
     ("fonts/oxanium/Oxanium-Medium.ttf", "assets/fonts/oxanium"),
     ("fonts/oxanium/OFL.txt", "assets/fonts/oxanium"),
