@@ -1,0 +1,45 @@
+# ScreenCue local lineup API
+
+No authentication. Default bind: `127.0.0.1:8765` (Config page can change host/port).
+
+## Endpoints
+
+### `GET /v1/health`
+
+```json
+{ "ok": true, "version": "0.2.3" }
+```
+
+### `GET /v1/lineup`
+
+Returns the current Tonight lineup (`movies`, `announce_before_end_minutes`, `heading`).
+
+### `PUT /v1/lineup`
+
+Replace the lineup. Example:
+
+```json
+{
+  "movies": [
+    {
+      "title": "Freaky Friday",
+      "year": 2003,
+      "runtime_minutes": 97,
+      "tmdb_id": 10330,
+      "source": "api"
+    },
+    {
+      "title": "The Matrix",
+      "year": 1999,
+      "runtime_minutes": 136,
+      "source": "api"
+    }
+  ],
+  "announce_before_end_minutes": 10,
+  "heading": "UP NEXT"
+}
+```
+
+## OpenACP / movie-poll-agent
+
+Point a config value such as `SCREENCUE_LINEUP_URL=http://<teemo-lan-or-tailscale>:8765` and `PUT /v1/lineup` when a poll settles. Prefer Tailscale or LAN over exposing `0.0.0.0` on the public internet.
