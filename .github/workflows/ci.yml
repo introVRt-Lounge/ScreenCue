@@ -29,7 +29,10 @@ jobs:
         run: python -m compileall -q -x '(^|/)(\.venv|release|package-|artifacts)/' .
 
       - name: Unit tests
-        run: python -m unittest test_app_update.py -v
+        run: |
+          python -m unittest test_app_update.py -v
+          # Settings UI contract tests need an offscreen Qt display.
+          QT_QPA_PLATFORM=offscreen python -m unittest test_settings_ui.py -v
 
   security-audit:
     runs-on: ubuntu-latest
