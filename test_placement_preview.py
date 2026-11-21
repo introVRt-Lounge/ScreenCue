@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import unittest
 
-from PySide6.QtCore import QRect, QSize
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
 
 import placement_preview as pp
@@ -40,8 +40,16 @@ class PlacementPreviewTests(unittest.TestCase):
         pix = widget.canvas.pixmap()
         self.assertFalse(pix.isNull())
         self.assertGreaterEqual(pix.width(), 280)
-        # Sample near bottom-left of the cinema screen region should include overlay cyan.
-        screen = pp.screen_rect_for_stage(pix.rect())
+        # Cover-crop remaps SCREEN_NORM from the expanded plate into the visible stage.
+        plate = widget._plate.scaled(
+            QSize(pix.width(), pix.height()),
+            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        x0 = max(0, (plate.width() - pix.width()) // 2)
+        y0 = max(0, (plate.height() - pix.height()) // 2)
+        screen_on_plate = pp.screen_rect_for_stage(QRect(0, 0, plate.width(), plate.height()))
+        screen = screen_on_plate.translated(-x0, -y0).intersected(pix.rect())
         sample = pix.toImage().pixelColor(screen.left() + 20, screen.bottom() - 20)
         self.assertGreater(sample.blue() + sample.green(), 40)
 

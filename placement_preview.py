@@ -121,7 +121,11 @@ class PlacementPreview(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
-        screen = screen_rect_for_stage(stage.rect())
+        # Lock the screen plane to the plate's glowing rectangle even after cover-crop.
+        screen_on_plate = screen_rect_for_stage(QRect(0, 0, plate.width(), plate.height()))
+        screen = screen_on_plate.translated(-x0, -y0).intersected(stage.rect())
+        if screen.isEmpty():
+            screen = screen_rect_for_stage(stage.rect())
 
         # Soft screen bloom so the film plane reads as a light source.
         bloom = QRadialGradient(screen.center(), max(screen.width(), screen.height()) * 0.65)
@@ -142,7 +146,7 @@ class PlacementPreview(QFrame):
         painter.setPen(QColor(20, 24, 30, 160))
         painter.drawRect(screen.adjusted(-3, -3, 3, 3))
 
-        if not self._overlay_pixmap.isNull():
+        if not self._overlay_pixmap.isNull() and screen.width() > 8 and screen.height() > 8:
             # Fit overlay to a fraction of the screen - mirrors real corner branding scale.
             max_w = max(48, int(screen.width() * 0.38))
             max_h = max(32, int(screen.height() * 0.55))
@@ -157,12 +161,14 @@ class PlacementPreview(QFrame):
             margin_y = max(4, int(self._vertical * scale))
             pos = overlay_top_left(screen, scaled.size(), self._anchor, margin_x, margin_y)
 
-            # Tiny shadow so the cue sits "on" the film emulsion.
+            # Clip hard to the film plane - never paint branding onto the seats.
+            painter.setClipRect(screen)
             painter.setOpacity(0.35 * self._opacity)
             painter.drawPixmap(pos + QPoint(2, 2), scaled)
             painter.setOpacity(self._opacity)
             painter.drawPixmap(pos, scaled)
             painter.setOpacity(1.0)
+            painter.setClipping(False)
 
         # Vignette - keep eyes on the house screen.
         vignette = QRadialGradient(stage.rect().center(), max(width, height) * 0.72)
