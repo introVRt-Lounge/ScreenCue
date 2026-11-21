@@ -2,6 +2,7 @@
 import sys
 import time
 import math
+from dataclasses import replace
 from timing import Timeline
 from animations import STYLES, animation_frame
 from custom_images import ImageStore,ImageError
@@ -847,22 +848,44 @@ class Settings(QWidget):
             heading_split=heading_split,
         )
 
+    def _preview_cues_for_overlay(self, index) -> list[OverlayCue]:
+        """Build preview cues that demonstrate Fixed / Sequence / Random placement."""
+        cue = self._cue_from_overlay(index)
+        if cue is None:
+            return []
+        if index >= len(self.placement_policies):
+            return [cue]
+        policy = self.placement_policies[index]
+        if policy.mode == 'fixed' or len(policy.corners) <= 1:
+            return [replace(cue, anchor=policy.corners[0])]
+        if policy.mode == 'sequence':
+            return [replace(cue, anchor=corner) for corner in policy.corners]
+        # Random: enough picks that the left preview visibly hops corners.
+        demo = PlacementPolicy(corners=list(policy.corners), mode='random')
+        count = max(6, len(policy.corners) * 3)
+        return [replace(cue, anchor=demo.next_anchor()) for _ in range(count)]
+
     def refresh_placement_preview(self, index):
         if index >= len(self.placement_previews):
             return
-        cue = self._cue_from_overlay(index)
-        if cue is None:
+        cues = self._preview_cues_for_overlay(index)
+        if not cues:
             return
-        self.placement_previews[index].set_overlay_image(
-            cue.pixmap,
-            cue.anchor,
-            cue.horizontal,
-            cue.vertical,
-            cue.opacity,
-            animation_style=cue.animation_style,
-            overlay_index=cue.overlay_index,
-            heading_split=cue.heading_split,
-        )
+        preview = self.placement_previews[index]
+        if len(cues) == 1:
+            cue = cues[0]
+            preview.set_overlay_image(
+                cue.pixmap,
+                cue.anchor,
+                cue.horizontal,
+                cue.vertical,
+                cue.opacity,
+                animation_style=cue.animation_style,
+                overlay_index=cue.overlay_index,
+                heading_split=cue.heading_split,
+            )
+        else:
+            preview.set_overlay_cues(cues, mode=MODE_SEQUENCE)
         self.refresh_tonight_preview()
 
     def refresh_tonight_preview(self):
