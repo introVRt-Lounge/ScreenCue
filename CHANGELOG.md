@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-11-21
+
+### Changed
+
+- Settings cinema previews are the minority column (2:3 vs controls) so Logo / Announcement / Tonight forms need less scrolling.
+
 ## [0.1.7] - 2026-11-21
 
 ### Fixed
