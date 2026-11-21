@@ -41,6 +41,7 @@ from ui_theme import (
     apply_settings_theme,
     normalize_theme_preference,
 )
+from lineup_api import LineupApiServer
 from tonight_lineup_widget import TonightLineupWidget
 from whats_new_dialog import show_whats_new as open_whats_new_dialog
 
@@ -450,6 +451,9 @@ class Settings(QWidget):
             self.refresh_placement_preview(index)
         self.refresh_tonight_preview()
 
+        self.lineup_api = None
+        self._restart_lineup_api()
+
         # Custom pixmap icon (not live SystemIcons) - Windows blanks SystemIcons when assigned raw.
         self.tray = QSystemTrayIcon(app_icon(), self)
         self.tray.setToolTip('ScreenCue')
@@ -499,17 +503,92 @@ class Settings(QWidget):
         self.tmdb_key_input.setAccessibleName('TMDB API key')
         self.tmdb_key_input.editingFinished.connect(self._save_tmdb_key)
         form.addRow('TMDB API key', self.tmdb_key_input)
+        self.api_enabled = QCheckBox('Enable local lineup API (no auth)')
+        self.api_enabled.setChecked(
+            str(self.preferences.value('api/lineup_enabled', 'true')).lower() in ('true', '1')
+        )
+        self.api_enabled.toggled.connect(self._save_lineup_api_settings)
+        form.addRow(self.api_enabled)
+        self.api_host_input = QLineEdit(str(self.preferences.value('api/lineup_host', '127.0.0.1') or '127.0.0.1'))
+        self.api_host_input.setAccessibleName('Lineup API host')
+        self.api_host_input.editingFinished.connect(self._save_lineup_api_settings)
+        form.addRow('API host', self.api_host_input)
+        self.api_port_input = QSpinBox()
+        self.api_port_input.setRange(1, 65535)
+        self.api_port_input.setValue(self.read_int('api/lineup_port', 8765, 1, 65535))
+        self.api_port_input.setAccessibleName('Lineup API port')
+        self.api_port_input.valueChanged.connect(lambda _v: self._save_lineup_api_settings())
+        form.addRow('API port', self.api_port_input)
         layout.addLayout(form)
-        tip = QLabel('Create a key at themoviedb.org → Settings → API. Tonight → Search TMDB uses it to fill title, year, and runtime.')
+        tip = QLabel(
+            'TMDB: themoviedb.org → Settings → API. Tonight → Search TMDB fills runtime.\n'
+            'Lineup API: GET/PUT http://HOST:PORT/v1/lineup and GET /v1/health. Default bind 127.0.0.1 (no auth).'
+        )
         tip.setObjectName('Muted')
         tip.setWordWrap(True)
         layout.addWidget(tip)
+        self.api_status_label = QLabel('')
+        self.api_status_label.setObjectName('Muted')
+        layout.addWidget(self.api_status_label)
         layout.addStretch(1)
         return page
 
     def _save_tmdb_key(self):
         self.preferences.setValue('integrations/tmdb_api_key', self.tmdb_key_input.text().strip())
         self.preferences.sync()
+
+    def _save_lineup_api_settings(self, *_args):
+        self.preferences.setValue('api/lineup_enabled', self.api_enabled.isChecked())
+        self.preferences.setValue('api/lineup_host', self.api_host_input.text().strip() or '127.0.0.1')
+        self.preferences.setValue('api/lineup_port', self.api_port_input.value())
+        self.preferences.sync()
+        self._restart_lineup_api()
+
+    def _apply_lineup_from_api(self, night: TonightLineup):
+        self.lineup = night
+        self.lineup_widget.set_lineup(night)
+        if hasattr(self, 'heading_input') and night.heading:
+            self.heading_input.setText(night.heading)
+        if hasattr(self, 'announce_before_end'):
+            self.announce_before_end.setValue(int(night.announce_before_end_minutes or 0))
+        self.update_content()
+
+    def _restart_lineup_api(self):
+        if getattr(self, 'lineup_api', None) is not None:
+            try:
+                self.lineup_api.stop()
+            except Exception:
+                pass
+            self.lineup_api = None
+        enabled = True
+        host = '127.0.0.1'
+        port = 8765
+        if hasattr(self, 'api_enabled'):
+            enabled = self.api_enabled.isChecked()
+            host = self.api_host_input.text().strip() or '127.0.0.1'
+            port = self.api_port_input.value()
+        else:
+            enabled = str(self.preferences.value('api/lineup_enabled', 'true')).lower() in ('true', '1')
+            host = str(self.preferences.value('api/lineup_host', '127.0.0.1') or '127.0.0.1')
+            port = self.read_int('api/lineup_port', 8765, 1, 65535)
+        if not enabled:
+            if hasattr(self, 'api_status_label'):
+                self.api_status_label.setText('Lineup API stopped.')
+            return
+        try:
+            self.lineup_api = LineupApiServer(
+                get_lineup=lambda: self.lineup_widget.lineup() if hasattr(self, 'lineup_widget') else self.lineup,
+                set_lineup=self._apply_lineup_from_api,
+                host=host,
+                port=port,
+            )
+            self.lineup_api.start()
+            if hasattr(self, 'api_status_label'):
+                self.api_status_label.setText(f'Listening on {self.lineup_api.base_url}')
+        except OSError as err:
+            self.lineup_api = None
+            if hasattr(self, 'api_status_label'):
+                self.api_status_label.setText(f'API failed to bind: {err}')
 
     def _change_announce_before_end(self, value: int):
         self.lineup.announce_before_end_minutes = value or None
@@ -1187,6 +1266,12 @@ class Settings(QWidget):
 
     def cleanup(self):
         self.tick_timer.stop()
+        if getattr(self, 'lineup_api', None) is not None:
+            try:
+                self.lineup_api.stop()
+            except Exception:
+                pass
+            self.lineup_api = None
         self.hide_overlays()
         self.tray.hide()
 
