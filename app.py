@@ -24,7 +24,7 @@ from app_update import (
     update_target_version,
 )
 from app_version import APP_VERSION
-from placement_preview import OverlayCue, PlacementPreview
+from placement_preview import MODE_SEQUENCE, OverlayCue, PlacementPreview
 from ui_theme import (
     THEME_CHOICES,
     THEME_LABELS,
@@ -610,47 +610,64 @@ class Settings(QWidget):
         layout.addStretch(1)
         return page
 
-    def refresh_placement_preview(self, index):
-        if index >= len(self.placement_previews):
-            return
+    def _cue_from_overlay(self, index):
         overlay = self.overlays[index]
         image = getattr(overlay, 'rendered', None) or getattr(overlay, 'composition', None)
         if image is None:
+            return None
+        if isinstance(image, QPixmap):
+            pix = QPixmap(image)
+        else:
+            pix = QPixmap.fromImage(image)
+        heading_split = None
+        if index == 1 and overlay.rendered.height() > 0:
+            try:
+                heading_src = int(overlay.composition.text('heading_height') or 0)
+                scale = float(getattr(overlay, 'content_scale', 1.0) or 1.0)
+                heading_split = min(0.85, max(0.08, (heading_src * scale) / overlay.rendered.height()))
+            except Exception:
+                heading_split = 0.28
+        return OverlayCue(
+            pixmap=pix,
+            anchor=overlay.anchor,
+            horizontal=overlay.horizontal,
+            vertical=overlay.vertical,
+            opacity=overlay.selected_opacity,
+            animation_style=overlay.animation_style,
+            overlay_index=index,
+            heading_split=heading_split,
+        )
+
+    def refresh_placement_preview(self, index):
+        if index >= len(self.placement_previews):
+            return
+        cue = self._cue_from_overlay(index)
+        if cue is None:
             return
         self.placement_previews[index].set_overlay_image(
-            image,
-            overlay.anchor,
-            overlay.horizontal,
-            overlay.vertical,
-            overlay.selected_opacity,
+            cue.pixmap,
+            cue.anchor,
+            cue.horizontal,
+            cue.vertical,
+            cue.opacity,
+            animation_style=cue.animation_style,
+            overlay_index=cue.overlay_index,
+            heading_split=cue.heading_split,
         )
         self.refresh_tonight_preview()
 
     def refresh_tonight_preview(self):
-        """House view: logo + announcement cues on the same film plane."""
+        """House reel: play logo, then announcement, never stacked simultaneously."""
         if not hasattr(self, 'tonight_preview'):
             return
         cues = []
-        for index, overlay in enumerate(self.overlays):
+        for index, _overlay in enumerate(self.overlays):
             if index == 1 and not self.enable_up_next.isChecked():
                 continue
-            image = getattr(overlay, 'rendered', None) or getattr(overlay, 'composition', None)
-            if image is None:
-                continue
-            if isinstance(image, QPixmap):
-                pix = QPixmap(image)
-            else:
-                pix = QPixmap.fromImage(image)
-            cues.append(
-                OverlayCue(
-                    pixmap=pix,
-                    anchor=overlay.anchor,
-                    horizontal=overlay.horizontal,
-                    vertical=overlay.vertical,
-                    opacity=overlay.selected_opacity,
-                )
-            )
-        self.tonight_preview.set_overlay_cues(cues)
+            cue = self._cue_from_overlay(index)
+            if cue is not None:
+                cues.append(cue)
+        self.tonight_preview.set_overlay_cues(cues, mode=MODE_SEQUENCE)
 
     def reposition_overlays(self, *args):
         for overlay in self.overlays:
@@ -818,6 +835,7 @@ class Settings(QWidget):
         self.preferences.setValue(f'overlay{index+1}/animation', value)
         self.preferences.sync()
         self.render_timeline()
+        self.refresh_placement_preview(index)
 
     def change_up_next_enabled(self, enabled):
         self.tick()

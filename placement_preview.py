@@ -1,13 +1,15 @@
-"""Live placement preview: cinema house stage with overlay(s) on the glowing screen."""
+"""Live placement preview: cinema house stage with animated overlay cues."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPixmap, QRadialGradient
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout
+
+from animations import animation_frame, entrance_span
 
 ASSETS = Path(__file__).with_name("assets")
 CINEMA_PLATE = ASSETS / "cinema-stage-plate.jpg"
@@ -15,8 +17,12 @@ CINEMA_PLATE = ASSETS / "cinema-stage-plate.jpg"
 # Calibrated against assets/cinema-stage-plate.jpg (1280x720) - glowing film rectangle.
 SCREEN_NORM = (0.270, 0.155, 0.460, 0.385)  # left, top, width, height of plate
 REFERENCE_SCREEN_WIDTH = 1920.0
-# Real 220px on 1920 is ~11%; boost so the cue is readable on the mini film plane.
 PREVIEW_SIZE_BOOST = 2.6
+PREVIEW_HOLD = 2.4
+PREVIEW_GAP = 0.7
+PREVIEW_LOOP_GAP = 1.1
+MODE_LOOP = "loop"
+MODE_SEQUENCE = "sequence"
 
 
 @dataclass(frozen=True)
@@ -26,6 +32,9 @@ class OverlayCue:
     horizontal: int = 6
     vertical: int = 6
     opacity: float = 1.0
+    animation_style: str = "None"
+    overlay_index: int = 0
+    heading_split: float | None = None  # fraction of height for announcement heading
 
 
 def screen_rect_for_stage(stage: QRect) -> QRect:
@@ -59,6 +68,10 @@ def overlay_top_left(
     return QPoint(x, y)
 
 
+def cue_duration(cue: OverlayCue) -> float:
+    return PREVIEW_HOLD + 2 * entrance_span(cue.overlay_index, cue.animation_style or "None")
+
+
 def _as_pixmap(image) -> QPixmap:
     if isinstance(image, QImage):
         return QPixmap.fromImage(image)
@@ -87,9 +100,7 @@ def _load_plate() -> QPixmap:
     return fallback
 
 
-def _draw_cue(painter: QPainter, screen: QRect, cue: OverlayCue) -> None:
-    if cue.pixmap.isNull() or screen.width() <= 8:
-        return
+def _scale_cue(cue: OverlayCue, screen: QRect) -> tuple[QPixmap, QPoint, float]:
     natural = cue.pixmap.width() / REFERENCE_SCREEN_WIDTH
     fraction = min(0.42, max(0.16, natural * PREVIEW_SIZE_BOOST))
     target_w = max(24, int(screen.width() * fraction))
@@ -105,11 +116,43 @@ def _draw_cue(painter: QPainter, screen: QRect, cue: OverlayCue) -> None:
     margin_x = max(2, int(cue.horizontal * scale * PREVIEW_SIZE_BOOST))
     margin_y = max(2, int(cue.vertical * scale * PREVIEW_SIZE_BOOST))
     pos = overlay_top_left(screen, scaled.size(), cue.anchor, margin_x, margin_y)
-    opacity = max(0.0, min(1.0, float(cue.opacity)))
-    painter.setOpacity(0.3 * opacity)
-    painter.drawPixmap(pos + QPoint(1, 1), scaled)
-    painter.setOpacity(opacity)
-    painter.drawPixmap(pos, scaled)
+    motion_scale = max(0.35, screen.width() / 420.0)
+    return scaled, pos, motion_scale
+
+
+def _draw_animated_cue(painter: QPainter, screen: QRect, cue: OverlayCue, age: float, duration: float) -> None:
+    if cue.pixmap.isNull() or screen.width() <= 8:
+        return
+    scaled, pos, motion_scale = _scale_cue(cue, screen)
+    style = cue.animation_style or "None"
+    frame = animation_frame(cue.overlay_index, style, age, duration)
+    base_opacity = max(0.0, min(1.0, float(cue.opacity)))
+
+    if cue.overlay_index == 0 or not cue.heading_split:
+        ox = pos.x() + frame.heading_offset[0] * motion_scale
+        oy = pos.y() + frame.heading_offset[1] * motion_scale
+        painter.setOpacity(base_opacity * frame.heading)
+        painter.drawPixmap(QPointF(ox, oy), scaled)
+        painter.setOpacity(1.0)
+        return
+
+    split = max(1, min(scaled.height() - 1, int(round(scaled.height() * cue.heading_split))))
+    segments = (
+        (0, split, frame.heading, frame.heading_offset),
+        (split, scaled.height() - split, frame.body, frame.body_offset),
+    )
+    for top, height, alpha, offset in segments:
+        if height <= 0 or alpha <= 0.001:
+            continue
+        painter.setOpacity(base_opacity * alpha)
+        target = QRectF(
+            pos.x() + offset[0] * motion_scale,
+            pos.y() + top + offset[1] * motion_scale,
+            scaled.width(),
+            height,
+        )
+        source = QRectF(0, top, scaled.width(), height)
+        painter.drawPixmap(target, scaled, source)
     painter.setOpacity(1.0)
 
 
@@ -128,10 +171,25 @@ class PlacementPreview(QFrame):
         layout.addWidget(self.canvas)
         self._plate = _load_plate()
         self._cues: list[OverlayCue] = []
+        self._mode = MODE_LOOP
+        self._clock = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(33)
+        self._timer.timeout.connect(self._tick)
         self.refresh()
 
-    def set_overlay_image(self, image, anchor: str, horizontal: int, vertical: int, opacity: float = 1.0):
-        """Single-cue convenience used by Logo / Announcement pages."""
+    def set_overlay_image(
+        self,
+        image,
+        anchor: str,
+        horizontal: int,
+        vertical: int,
+        opacity: float = 1.0,
+        animation_style: str = "None",
+        overlay_index: int = 0,
+        heading_split: float | None = None,
+    ):
+        """Single-cue loop used by Logo / Announcement pages."""
         self.set_overlay_cues(
             [
                 OverlayCue(
@@ -140,24 +198,81 @@ class PlacementPreview(QFrame):
                     horizontal=max(0, int(horizontal)),
                     vertical=max(0, int(vertical)),
                     opacity=max(0.0, min(1.0, float(opacity))),
+                    animation_style=animation_style or "None",
+                    overlay_index=int(overlay_index),
+                    heading_split=heading_split,
                 )
-            ]
+            ],
+            mode=MODE_LOOP,
         )
 
-    def set_overlay_cues(self, cues: Sequence[OverlayCue] | Iterable[OverlayCue]):
+    def set_overlay_cues(
+        self,
+        cues: Sequence[OverlayCue] | Iterable[OverlayCue],
+        mode: str = MODE_LOOP,
+    ):
         self._cues = [cue for cue in cues if cue is not None and not cue.pixmap.isNull()]
+        self._mode = MODE_SEQUENCE if mode == MODE_SEQUENCE else MODE_LOOP
+        self._clock = 0.0
+        if self._cues:
+            self._timer.start()
+        else:
+            self._timer.stop()
         self.refresh()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.refresh()
 
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._cues:
+            self._timer.start()
+
+    def _cycle_length(self) -> float:
+        if not self._cues:
+            return 1.0
+        if self._mode == MODE_SEQUENCE:
+            total = 0.0
+            for cue in self._cues:
+                total += cue_duration(cue) + PREVIEW_GAP
+            return max(1.0, total - PREVIEW_GAP + PREVIEW_LOOP_GAP)
+        return cue_duration(self._cues[0]) + PREVIEW_LOOP_GAP
+
+    def _active_cue_state(self) -> tuple[OverlayCue | None, float, float]:
+        if not self._cues:
+            return None, 0.0, 1.0
+        if self._mode != MODE_SEQUENCE:
+            cue = self._cues[0]
+            duration = cue_duration(cue)
+            age = self._clock % (duration + PREVIEW_LOOP_GAP)
+            if age > duration:
+                return None, 0.0, duration
+            return cue, age, duration
+
+        t = self._clock % self._cycle_length()
+        for cue in self._cues:
+            duration = cue_duration(cue)
+            if t <= duration:
+                return cue, t, duration
+            t -= duration
+            if t <= PREVIEW_GAP:
+                return None, 0.0, duration
+            t -= PREVIEW_GAP
+        return None, 0.0, 1.0
+
+    def _tick(self):
+        self._clock += self._timer.interval() / 1000.0
+        self.refresh()
+
     def refresh(self):
         width = max(320, self.canvas.width() or 480)
         height = max(200, self.canvas.height() or 300)
 
-        # Letterbox the plate. Cover-crop shifts SCREEN_NORM off the glowing
-        # rectangle on tall canvases - lineup accuracy beats filling the frame.
         stage = QPixmap(width, height)
         stage.fill(QColor("#050608"))
         fitted = self._plate.scaled(
@@ -184,17 +299,16 @@ class PlacementPreview(QFrame):
         painter.setBrush(bloom)
         painter.drawEllipse(screen.adjusted(-28, -20, 28, 36))
 
-        # Whisper of contrast only - no gray "card" floating over the film.
         painter.fillRect(screen, QColor(6, 8, 12, 28))
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QColor(220, 228, 240, 35))
         painter.drawRect(screen.adjusted(0, 0, -1, -1))
 
-        if screen.width() > 8 and self._cues:
+        cue, age, duration = self._active_cue_state()
+        if cue is not None and screen.width() > 8:
             painter.setClipRect(screen)
-            for cue in self._cues:
-                _draw_cue(painter, screen, cue)
+            _draw_animated_cue(painter, screen, cue, age, duration)
             painter.setClipping(False)
 
         vignette = QRadialGradient(stage.rect().center(), max(width, height) * 0.75)
