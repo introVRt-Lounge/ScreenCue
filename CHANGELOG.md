@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-21
+
+### Added
+
+- Config page with TMDB API key; Tonight Search TMDB fills title/year/runtime (runtime locked when from TMDB).
+- Announce N minutes before the first film ends (one-shot on Start house clock).
+
 ## [0.2.0] - 2026-11-21
 
 ### Added
