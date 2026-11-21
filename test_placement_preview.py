@@ -15,6 +15,16 @@ class PlacementPreviewTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_cover_fit_crops_left_and_right_on_tall_pane(self):
+        """Tall Settings panes must cover-crop the plate, not letterbox a tiny strip."""
+        plate = QSize(1280, 720)
+        stage = QSize(320, 520)
+        dest, source = pp.fit_plate_to_stage(plate, stage)
+        self.assertGreater(dest.width(), stage.width())  # overflows → L/R crop
+        self.assertEqual(dest.height(), stage.height())
+        self.assertLess(source.width(), plate.width())
+        self.assertEqual(source.height(), plate.height())
+
     def test_screen_rect_is_calibrated_film_plane(self):
         stage = QRect(0, 0, 800, 450)
         screen = pp.screen_rect_for_stage(stage)
@@ -24,9 +34,19 @@ class PlacementPreviewTests(unittest.TestCase):
         self.assertAlmostEqual(screen.width() / stage.width(), 0.374, places=2)
         self.assertAlmostEqual(screen.height() / stage.height(), 0.372, places=2)
         self.assertLess(screen.bottom(), int(stage.height() * 0.60))
-        # ~16:9 film plane in plate pixels (~1.79), not a tall square patch.
         self.assertGreater(screen.width() / screen.height(), 1.75)
         self.assertLess(screen.width() / screen.height(), 2.1)
+
+    def test_narrow_preview_fills_pane_after_cover_crop(self):
+        widget = pp.PlacementPreview()
+        widget.setFixedSize(320, 520)
+        QApplication.processEvents()
+        widget.refresh()
+        pix = widget.canvas.pixmap()
+        self.assertFalse(pix.isNull())
+        # Cover-fit: no empty letterbox bars - corner pixels come from the plate, not pure #050608.
+        corner = pix.toImage().pixelColor(4, 4)
+        self.assertFalse(corner.red() == 5 and corner.green() == 6 and corner.blue() == 8)
 
     def test_overlay_anchor_bottom_left_on_screen(self):
         screen = QRect(100, 40, 500, 200)
@@ -47,18 +67,20 @@ class PlacementPreviewTests(unittest.TestCase):
 
         fitted = widget._plate.scaled(
             pix.size(),
-            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
             Qt.TransformationMode.SmoothTransformation,
         )
-        ox = max(0, (pix.width() - fitted.width()) // 2)
-        oy = max(0, (pix.height() - fitted.height()) // 2)
-        screen = pp.screen_rect_for_stage(QRect(ox, oy, fitted.width(), fitted.height()))
+        ox = (pix.width() - fitted.width()) // 2
+        oy = (pix.height() - fitted.height()) // 2
+        screen = pp.screen_rect_for_stage(QRect(ox, oy, fitted.width(), fitted.height())).intersected(
+            QRect(0, 0, pix.width(), pix.height())
+        )
 
         sample = pix.toImage().pixelColor(screen.left() + 16, screen.bottom() - 16)
         self.assertGreater(sample.blue() + sample.green(), 40)
 
         # House wall above the film plane must stay free of cyan branding.
-        outside = pix.toImage().pixelColor(screen.left() + 16, max(2, oy + 6))
+        outside = pix.toImage().pixelColor(screen.left() + 16, max(2, screen.top() - 12))
         self.assertLess(outside.blue() + outside.green(), 90)
 
     def test_sequence_mode_never_stacks_two_cues(self):
