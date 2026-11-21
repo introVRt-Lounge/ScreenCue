@@ -1,8 +1,9 @@
-"""Tonight ordered movie list editor (manual metadata; TMDB hooks later)."""
+"""Compact Tonight film list: drag to reorder, inline edit, no button strip."""
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QDialog,
     QDialogButtonBox,
     QHBoxLayout,
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -31,67 +33,74 @@ class TonightLineupWidget(QWidget):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(8)
-
-        tip = QLabel("Tonight's films in order. Runtime drives announce-before-end and logo counts.")
-        tip.setObjectName("Muted")
-        tip.setWordWrap(True)
-        root.addWidget(tip)
+        root.setSpacing(6)
 
         self.list = QListWidget()
         self.list.setAccessibleName("Tonight movie lineup")
+        self.list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.list.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.list.setAlternatingRowColors(False)
+        self.list.setUniformItemSizes(True)
+        # Sized for the common case (1-2 films); scroll if someone queues a marathon.
+        self.list.setMaximumHeight(72)
+        self.list.setMinimumHeight(36)
+        self.list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.list.setToolTip("Drag films to reorder. Select a row to edit.")
         self.list.currentRowChanged.connect(self._load_selected_into_editor)
+        self.list.model().rowsMoved.connect(self._on_rows_moved)
         root.addWidget(self.list)
 
-        editor = QVBoxLayout()
-        title_row = QHBoxLayout()
+        # Single compact editor for the selected film (not a second full form).
+        edit = QHBoxLayout()
+        edit.setSpacing(6)
         self.title_edit = QLineEdit()
-        self.title_edit.setPlaceholderText("Movie title")
+        self.title_edit.setPlaceholderText("Title")
         self.title_edit.setAccessibleName("Selected movie title")
-        title_row.addWidget(self.title_edit, stretch=1)
+        edit.addWidget(self.title_edit, stretch=1)
         self.year_edit = QLineEdit()
         self.year_edit.setPlaceholderText("Year")
-        self.year_edit.setFixedWidth(64)
+        self.year_edit.setFixedWidth(52)
         self.year_edit.setAccessibleName("Selected movie year")
-        title_row.addWidget(self.year_edit)
-        editor.addLayout(title_row)
-
-        runtime_row = QHBoxLayout()
-        runtime_row.addWidget(QLabel("Runtime"))
+        edit.addWidget(self.year_edit)
         self.runtime_edit = make_hm_edit(0)
         self.runtime_edit.setAccessibleName("Selected movie runtime")
-        runtime_row.addWidget(self.runtime_edit)
+        self.runtime_edit.setToolTip("Runtime")
+        edit.addWidget(self.runtime_edit)
         self.source_label = QLabel("")
         self.source_label.setObjectName("Muted")
-        runtime_row.addWidget(self.source_label, stretch=1)
-        editor.addLayout(runtime_row)
-        root.addLayout(editor)
+        self.source_label.setMinimumWidth(56)
+        edit.addWidget(self.source_label)
+        self.search_button = QPushButton("TMDB")
+        self.search_button.setToolTip("Search The Movie Database (needs Config API key)")
+        self.search_button.setFixedWidth(56)
+        edit.addWidget(self.search_button)
+        self.remove_button = QPushButton("×")
+        self.remove_button.setToolTip("Remove selected film")
+        self.remove_button.setFixedWidth(28)
+        self.remove_button.setAccessibleName("Remove selected film")
+        edit.addWidget(self.remove_button)
+        root.addLayout(edit)
 
-        buttons = QHBoxLayout()
-        self.add_button = QPushButton("Add")
-        self.search_button = QPushButton("Search TMDB")
-        self.search_button.setToolTip("Requires a TMDB API key on the Config page.")
-        self.remove_button = QPushButton("Remove")
-        self.up_button = QPushButton("Up")
-        self.down_button = QPushButton("Down")
-        for button in (
-            self.add_button,
-            self.search_button,
-            self.remove_button,
-            self.up_button,
-            self.down_button,
-        ):
-            buttons.addWidget(button)
-        root.addLayout(buttons)
+        footer = QHBoxLayout()
+        self.add_button = QPushButton("+ Add film")
+        self.add_button.setFlat(True)
+        self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_button.setToolTip("Rare: most nights are one or two films")
+        footer.addWidget(self.add_button)
+        footer.addStretch(1)
+        hint = QLabel("Drag to reorder")
+        hint.setObjectName("Muted")
+        footer.addWidget(hint)
+        root.addLayout(footer)
 
         self.add_button.clicked.connect(self._add_blank)
         self.search_button.clicked.connect(self._search_tmdb)
         self.remove_button.clicked.connect(self._remove_selected)
-        self.up_button.clicked.connect(lambda: self._nudge(-1))
-        self.down_button.clicked.connect(lambda: self._nudge(1))
         self.title_edit.editingFinished.connect(self._apply_editor)
         self.year_edit.editingFinished.connect(self._apply_editor)
         self.runtime_edit.timeChanged.connect(lambda *_: self._apply_editor())
+        self._set_editor_enabled(False)
 
     def lineup(self) -> TonightLineup:
         return self._lineup
@@ -100,14 +109,15 @@ class TonightLineupWidget(QWidget):
         self._lineup = night
         self._reload_list(select=0 if night.movies else -1)
 
-    def set_runtime_read_only(self, read_only: bool) -> None:
-        self.runtime_edit.setEnabled(not read_only)
-        if read_only:
-            self.source_label.setText("from API")
-        elif self._selected_movie() and self._selected_movie().source == "tmdb":
-            self.source_label.setText("from TMDB")
-        else:
-            self.source_label.setText("manual")
+    def _set_editor_enabled(self, enabled: bool) -> None:
+        for widget in (
+            self.title_edit,
+            self.year_edit,
+            self.runtime_edit,
+            self.search_button,
+            self.remove_button,
+        ):
+            widget.setEnabled(enabled)
 
     def _selected_row(self) -> int:
         return self.list.currentRow()
@@ -118,21 +128,48 @@ class TonightLineupWidget(QWidget):
             return self._lineup.movies[row]
         return None
 
+    def _item_label(self, movie: MovieEntry) -> str:
+        runtime = f" · {movie.runtime_minutes}m" if movie.runtime_minutes else ""
+        year = f" ({movie.year})" if movie.year else ""
+        return f"{movie.title or '(untitled)'}{year}{runtime}"
+
     def _reload_list(self, select: int | None = None) -> None:
         self._loading = True
         current = self._selected_row() if select is None else select
+        self.list.blockSignals(True)
         self.list.clear()
         for movie in self._lineup.movies:
-            runtime = f" · {movie.runtime_minutes}m" if movie.runtime_minutes else ""
-            year = f" ({movie.year})" if movie.year else ""
-            self.list.addItem(QListWidgetItem(f"{movie.title or '(untitled)'}{year}{runtime}"))
+            item = QListWidgetItem(self._item_label(movie))
+            item.setData(Qt.ItemDataRole.UserRole, movie)
+            self.list.addItem(item)
+        self.list.blockSignals(False)
         if self._lineup.movies:
-            self.list.setCurrentRow(max(0, min(current, len(self._lineup.movies) - 1)))
+            row = max(0, min(current, len(self._lineup.movies) - 1))
+            self.list.setCurrentRow(row)
+            self._set_editor_enabled(True)
         else:
             self._clear_editor()
+            self._set_editor_enabled(False)
         self._loading = False
         self._load_selected_into_editor(self.list.currentRow())
         self.changed.emit()
+
+    def _sync_order_from_list(self) -> None:
+        movies: list[MovieEntry] = []
+        for index in range(self.list.count()):
+            movie = self.list.item(index).data(Qt.ItemDataRole.UserRole)
+            if isinstance(movie, MovieEntry):
+                movies.append(movie)
+        if movies != self._lineup.movies:
+            self._lineup.movies = movies
+            self.changed.emit()
+
+    def _on_rows_moved(self, *_args) -> None:
+        if self._loading:
+            return
+        self._sync_order_from_list()
+        # Refresh labels after drag so selection still edits the right entry.
+        self._load_selected_into_editor(self.list.currentRow())
 
     def _clear_editor(self) -> None:
         self._loading = True
@@ -149,14 +186,18 @@ class TonightLineupWidget(QWidget):
         movie = self._selected_movie()
         if movie is None:
             self._clear_editor()
+            self._set_editor_enabled(False)
             return
+        self._set_editor_enabled(True)
         self._loading = True
         self.title_edit.setText(movie.title)
         self.year_edit.setText("" if movie.year is None else str(movie.year))
         self.runtime_edit.setTime(minutes_to_qtime(movie.runtime_minutes or 0))
         from_api = movie.source in ("tmdb", "api")
         self.runtime_edit.setEnabled(not from_api)
-        self.source_label.setText("from TMDB" if movie.source == "tmdb" else ("from API" if movie.source == "api" else "manual"))
+        self.source_label.setText(
+            "TMDB" if movie.source == "tmdb" else ("API" if movie.source == "api" else "")
+        )
         self._loading = False
 
     def _apply_editor(self) -> None:
@@ -172,10 +213,14 @@ class TonightLineupWidget(QWidget):
         if movie.source == "manual":
             minutes = qtime_to_minutes(self.runtime_edit.time())
             movie.runtime_minutes = minutes or None
-        self._reload_list(select=row)
+        item = self.list.item(row)
+        if item is not None:
+            item.setText(self._item_label(movie))
+            item.setData(Qt.ItemDataRole.UserRole, movie)
+        self.changed.emit()
 
     def _add_blank(self) -> None:
-        self._lineup.add(MovieEntry(title="New movie", source="manual"))
+        self._lineup.add(MovieEntry(title="New film", source="manual"))
         self._reload_list(select=len(self._lineup.movies) - 1)
         self.title_edit.setFocus()
         self.title_edit.selectAll()
@@ -186,14 +231,6 @@ class TonightLineupWidget(QWidget):
             return
         self._lineup.remove(row)
         self._reload_list(select=min(row, len(self._lineup.movies) - 1))
-
-    def _nudge(self, delta: int) -> None:
-        row = self._selected_row()
-        target = row + delta
-        if row < 0 or not (0 <= target < len(self._lineup.movies)):
-            return
-        self._lineup.move(row, target)
-        self._reload_list(select=target)
 
     def _search_tmdb(self) -> None:
         import tmdb
@@ -217,6 +254,8 @@ class TonightLineupWidget(QWidget):
         layout.addWidget(query_edit)
         results = QListWidget()
         layout.addWidget(results)
+        search_btn = QPushButton("Search")
+        layout.addWidget(search_btn)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -237,9 +276,7 @@ class TonightLineupWidget(QWidget):
                 results.addItem(f"{hit['title']}{year}")
 
         query_edit.returnPressed.connect(run_search)
-        search_btn = QPushButton("Search")
         search_btn.clicked.connect(run_search)
-        layout.insertWidget(1, search_btn)
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         run_search()

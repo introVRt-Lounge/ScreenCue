@@ -342,33 +342,44 @@ class Settings(QWidget):
         tonight_scroll.setWidget(tonight_host)
         tonight_outer.addWidget(tonight_scroll, stretch=3)
 
+        def subsection(text: str) -> QLabel:
+            label = QLabel(text)
+            label.setObjectName('SubsectionTitle')
+            return label
+
         title = QLabel('Tonight')
         title.setObjectName('SectionTitle')
         tonight.addWidget(title)
-        muted = QLabel('House view of tonight\'s cues. Overlays pass clicks through; closing this window keeps ScreenCue in the tray.')
+        muted = QLabel('House view. Closing this window keeps ScreenCue in the tray.')
         muted.setObjectName('Muted')
         muted.setWordWrap(True)
         tonight.addWidget(muted)
 
-        form = QFormLayout()
+        tonight.addWidget(subsection('House'))
+        house = QFormLayout()
         saved_url = str(self.preferences.value('content/url', 'tiny.cc/introVRt'))
         if saved_url == 'example.com':
             saved_url = 'tiny.cc/introVRt'
         self.url_input = QLineEdit(saved_url)
-        self.heading_input = QLineEdit(str(self.preferences.value('content/heading', self.lineup.heading or 'UP NEXT')))
         self.url_input.setPlaceholderText('Your URL')
-        self.heading_input.setPlaceholderText('UP NEXT')
-        form.addRow('Logo URL', self.url_input)
-        form.addRow('Announcement heading', self.heading_input)
-        tonight.addLayout(form)
+        house.addRow('Logo URL', self.url_input)
+        tonight.addLayout(house)
 
+        tonight.addWidget(subsection('Lineup'))
         self.lineup_widget = TonightLineupWidget(api_key_provider=self.tmdb_api_key)
         self.lineup_widget.set_lineup(self.lineup)
         self.lineup_widget.changed.connect(self.update_content)
         tonight.addWidget(self.lineup_widget)
+        self.logo_count_label = QLabel('')
+        self.logo_count_label.setObjectName('Muted')
+        self.logo_count_label.setWordWrap(True)
+        tonight.addWidget(self.logo_count_label)
 
-        announce_row = QHBoxLayout()
-        announce_row.addWidget(QLabel('Announce'))
+        tonight.addWidget(subsection('Announcement'))
+        announce = QFormLayout()
+        self.heading_input = QLineEdit(str(self.preferences.value('content/heading', self.lineup.heading or 'UP NEXT')))
+        self.heading_input.setPlaceholderText('UP NEXT')
+        announce.addRow('Heading', self.heading_input)
         self.announce_before_end = QSpinBox()
         self.announce_before_end.setRange(0, 180)
         self.announce_before_end.setSuffix(' min before first film ends')
@@ -378,13 +389,8 @@ class Settings(QWidget):
             'When Start is pressed, fire the announcement once this many minutes before the first film runtime ends. 0 keeps the regular announcement interval.'
         )
         self.announce_before_end.valueChanged.connect(self._change_announce_before_end)
-        announce_row.addWidget(self.announce_before_end, stretch=1)
-        tonight.addLayout(announce_row)
-
-        self.logo_count_label = QLabel('')
-        self.logo_count_label.setObjectName('Muted')
-        self.logo_count_label.setWordWrap(True)
-        tonight.addWidget(self.logo_count_label)
+        announce.addRow('Timing', self.announce_before_end)
+        tonight.addLayout(announce)
 
         self.up_next_color_button = QPushButton()
         self.up_next_color_button.setAccessibleName('Announcement heading accent color')
@@ -393,12 +399,13 @@ class Settings(QWidget):
         saved_color = QColor(str(self.preferences.value('appearance/up_next_color', '#65e5ff')))
         self.set_up_next_color(saved_color if saved_color.isValid() else QColor('#65e5ff'))
 
-        self.enable_up_next = QCheckBox('Enable announcements (UP NEXT / custom heading)')
+        self.enable_up_next = QCheckBox('Enable announcements')
         self.enable_up_next.setChecked(str(self.preferences.value('schedule/up_next_enabled', 'true')).lower() in ('true', '1'))
         self.timeline.set_up_next_enabled(self.enable_up_next.isChecked())
         self.enable_up_next.toggled.connect(self.change_up_next_enabled)
         tonight.addWidget(self.enable_up_next)
 
+        tonight.addWidget(subsection('Run'))
         self.test_both_button = QPushButton('Test both overlays')
         self.test_both_button.setObjectName('PrimaryButton')
         self.test_both_button.setToolTip('Animated logo, 3-second hold, exit; 1-second gap; animated announcement, 3-second hold, exit. Timers are unchanged.')
@@ -416,7 +423,7 @@ class Settings(QWidget):
         for button in (self.start_button, self.pause_button, self.reset_button):
             transport.addWidget(button)
         tonight.addLayout(transport)
-        tip = QLabel('First appearance follows a full interval. Reset stops and restarts countdowns. Quit from the tray.')
+        tip = QLabel('Start begins the house clock. Reset stops and restarts countdowns. Quit from the tray.')
         tip.setObjectName('Muted')
         tip.setWordWrap(True)
         tonight.addWidget(tip)

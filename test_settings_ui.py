@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QLabel, QPushButton
 
 
 class SettingsUiTests(unittest.TestCase):
@@ -60,11 +60,21 @@ class SettingsUiTests(unittest.TestCase):
 
     def test_tonight_has_lineup_widget(self):
         self.assertTrue(hasattr(self.window, "lineup_widget"))
-        self.window.lineup_widget._add_blank()
-        self.window.lineup_widget.title_edit.setText("Test Film")
-        self.window.lineup_widget._apply_editor()
+        widget = self.window.lineup_widget
+        widget._add_blank()
+        widget.title_edit.setText("Test Film")
+        widget._apply_editor()
         self.window.update_content()
         self.assertEqual(self.window.timeline.movie_title, "Test Film")
+        self.assertEqual(widget.list.dragDropMode(), QAbstractItemView.DragDropMode.InternalMove)
+
+    def test_tonight_page_has_section_labels(self):
+        texts = [
+            label.text()
+            for label in self.window.tonight_page.findChildren(QLabel)
+            if label.objectName() == "SubsectionTitle"
+        ]
+        self.assertEqual(texts, ["House", "Lineup", "Announcement", "Run"])
 
     def test_preview_column_narrower_than_controls(self):
         """Cinema preview must leave the majority of width to the right-hand form."""
