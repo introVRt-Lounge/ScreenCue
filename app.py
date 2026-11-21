@@ -363,7 +363,10 @@ class Settings(QWidget):
         tonight.addLayout(house)
 
         tonight.addWidget(self._subsection_label('Lineup'))
-        self.lineup_widget = TonightLineupWidget(api_key_provider=self.tmdb_api_key)
+        self.lineup_widget = TonightLineupWidget(
+            api_key_provider=self.tmdb_api_key,
+            plex_config_provider=self.plex_config,
+        )
         self.lineup_widget.set_lineup(self.lineup)
         self.lineup_widget.changed.connect(self.update_content)
         tonight.addWidget(self.lineup_widget)
@@ -488,6 +491,15 @@ class Settings(QWidget):
     def tmdb_api_key(self) -> str:
         return str(self.preferences.value('integrations/tmdb_api_key', '') or '')
 
+    def plex_base_url(self) -> str:
+        return str(self.preferences.value('integrations/plex_base_url', '') or '')
+
+    def plex_token(self) -> str:
+        return str(self.preferences.value('integrations/plex_token', '') or '')
+
+    def plex_config(self) -> tuple[str, str]:
+        return self.plex_base_url(), self.plex_token()
+
     def _build_config_page(self):
         page = QWidget()
         page.setObjectName('ConfigPage')
@@ -502,33 +514,65 @@ class Settings(QWidget):
         muted.setObjectName('Muted')
         muted.setWordWrap(True)
         layout.addWidget(muted)
+
+        layout.addWidget(self._subsection_label('TMDB'))
         form = QFormLayout()
         self.tmdb_key_input = QLineEdit(self.tmdb_api_key())
         self.tmdb_key_input.setEchoMode(QLineEdit.EchoMode.Password)
         self.tmdb_key_input.setPlaceholderText('TMDB v3 API key')
         self.tmdb_key_input.setAccessibleName('TMDB API key')
         self.tmdb_key_input.editingFinished.connect(self._save_tmdb_key)
-        form.addRow('TMDB API key', self.tmdb_key_input)
+        form.addRow('API key', self.tmdb_key_input)
+        layout.addLayout(form)
+
+        layout.addWidget(self._subsection_label('Plex (optional)'))
+        plex_form = QFormLayout()
+        self.plex_url_input = QLineEdit(self.plex_base_url())
+        self.plex_url_input.setPlaceholderText('http://192.168.x.x:32400')
+        self.plex_url_input.setAccessibleName('Plex server URL')
+        self.plex_url_input.editingFinished.connect(self._save_plex_settings)
+        plex_form.addRow('Server URL', self.plex_url_input)
+        self.plex_token_input = QLineEdit(self.plex_token())
+        self.plex_token_input.setEchoMode(QLineEdit.EchoMode.Password)
+        self.plex_token_input.setPlaceholderText('X-Plex-Token')
+        self.plex_token_input.setAccessibleName('Plex token')
+        self.plex_token_input.editingFinished.connect(self._save_plex_settings)
+        plex_form.addRow('Token', self.plex_token_input)
+        layout.addLayout(plex_form)
+        plex_row = QHBoxLayout()
+        self.plex_test_button = QPushButton('Test Plex')
+        self.plex_test_button.setToolTip('Ping /identity on the configured server')
+        self.plex_test_button.clicked.connect(self._test_plex)
+        plex_row.addWidget(self.plex_test_button)
+        self.plex_status_label = QLabel('')
+        self.plex_status_label.setObjectName('Muted')
+        plex_row.addWidget(self.plex_status_label, stretch=1)
+        layout.addLayout(plex_row)
+
+        layout.addWidget(self._subsection_label('Lineup API'))
+        api_form = QFormLayout()
         self.api_enabled = QCheckBox('Enable local lineup API (no auth)')
         self.api_enabled.setChecked(
             str(self.preferences.value('api/lineup_enabled', 'true')).lower() in ('true', '1')
         )
         self.api_enabled.toggled.connect(self._save_lineup_api_settings)
-        form.addRow(self.api_enabled)
+        api_form.addRow(self.api_enabled)
         self.api_host_input = QLineEdit(str(self.preferences.value('api/lineup_host', '127.0.0.1') or '127.0.0.1'))
         self.api_host_input.setAccessibleName('Lineup API host')
         self.api_host_input.editingFinished.connect(self._save_lineup_api_settings)
-        form.addRow('API host', self.api_host_input)
+        api_form.addRow('API host', self.api_host_input)
         self.api_port_input = QSpinBox()
         self.api_port_input.setRange(1, 65535)
         self.api_port_input.setValue(self.read_int('api/lineup_port', 8765, 1, 65535))
         self.api_port_input.setAccessibleName('Lineup API port')
         self.api_port_input.valueChanged.connect(lambda _v: self._save_lineup_api_settings())
-        form.addRow('API port', self.api_port_input)
-        layout.addLayout(form)
+        api_form.addRow('API port', self.api_port_input)
+        layout.addLayout(api_form)
         tip = QLabel(
-            'TMDB: themoviedb.org → Settings → API. Tonight → Search TMDB fills runtime.\n'
-            'Lineup API: GET/PUT http://HOST:PORT/v1/lineup and GET /v1/health. Default bind 127.0.0.1 (no auth).'
+            'TMDB: themoviedb.org → Settings → API. Tonight → TMDB fills catalogue runtime.\n'
+            'Plex: optional. Tonight → Plex uses library file duration; Plex now imports an active '
+            'Plex movie session. No Bigscreen link - ScreenCue never auto-Starts from Plex.\n'
+            'Lineup API: GET/PUT http://HOST:PORT/v1/lineup and GET /v1/health. Default 127.0.0.1 (no auth).'
         )
         tip.setObjectName('Muted')
         tip.setWordWrap(True)
@@ -542,6 +586,26 @@ class Settings(QWidget):
     def _save_tmdb_key(self):
         self.preferences.setValue('integrations/tmdb_api_key', self.tmdb_key_input.text().strip())
         self.preferences.sync()
+
+    def _save_plex_settings(self):
+        self.preferences.setValue('integrations/plex_base_url', self.plex_url_input.text().strip())
+        self.preferences.setValue('integrations/plex_token', self.plex_token_input.text().strip())
+        self.preferences.sync()
+
+    def _test_plex(self):
+        import plex
+
+        self._save_plex_settings()
+        base, token = self.plex_config()
+        if not plex.configured(base, token):
+            self.plex_status_label.setText('Add a server URL and token first.')
+            return
+        try:
+            name = plex.ping(base, token)
+        except plex.PlexError as err:
+            self.plex_status_label.setText(str(err))
+            return
+        self.plex_status_label.setText(f'Connected: {name}')
 
     def _save_lineup_api_settings(self, *_args):
         self.preferences.setValue('api/lineup_enabled', self.api_enabled.isChecked())

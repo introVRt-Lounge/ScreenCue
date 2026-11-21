@@ -78,6 +78,20 @@ class SettingsUiTests(unittest.TestCase):
         self.window.update_content()
         self.assertEqual(self.window.timeline.movie_title, "Test Film")
         self.assertEqual(widget.list.dragDropMode(), QAbstractItemView.DragDropMode.InternalMove)
+        self.assertTrue(hasattr(widget, "plex_search_button"))
+        self.assertTrue(hasattr(widget, "plex_now_button"))
+
+    def test_config_has_optional_plex_fields(self):
+        self.assertTrue(hasattr(self.window, "plex_url_input"))
+        self.assertTrue(hasattr(self.window, "plex_token_input"))
+        self.assertEqual(self.window.plex_config(), ("", ""))
+        self.window.plex_url_input.setText("http://192.168.1.10:32400")
+        self.window.plex_token_input.setText("secret-token")
+        self.window._save_plex_settings()
+        self.assertEqual(
+            self.window.plex_config(),
+            ("http://192.168.1.10:32400", "secret-token"),
+        )
 
     def test_tonight_page_has_section_labels(self):
         texts = [
