@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from corner_map import CornerMap
+from placement_preview import MODE_LOOP, MODE_SEQUENCE
 
 
 class SettingsUiTests(unittest.TestCase):
@@ -156,6 +157,33 @@ class SettingsUiTests(unittest.TestCase):
         self.assertEqual(self.window.theme_preference, "system")
         self.assertEqual(self.window.theme_toggle.text(), "System")
         self.assertTrue(self.window.theme_toggle.isVisibleTo(self.window))
+
+    def test_placement_preview_demonstrates_sequence_and_random(self):
+        checks = self.window.corner_checks[0]
+        for box in checks.values():
+            box.setChecked(True)
+        mode = self.window.placement_mode_inputs[0]
+        mode.setCurrentText("Sequence")
+        self.window._change_placement_policy(0)
+        cues = self.window._preview_cues_for_overlay(0)
+        self.assertEqual([c.anchor for c in cues], ["top left", "top right", "bottom left", "bottom right"])
+        self.assertEqual(self.window.placement_previews[0]._mode, MODE_SEQUENCE)
+
+        mode.setCurrentText("Random")
+        self.window._change_placement_policy(0)
+        random_cues = self.window._preview_cues_for_overlay(0)
+        self.assertGreaterEqual(len(random_cues), 6)
+        self.assertTrue(len({c.anchor for c in random_cues}) >= 2)
+        self.assertEqual(self.window.placement_previews[0]._mode, MODE_SEQUENCE)
+
+        mode.setCurrentText("Fixed")
+        for name, box in checks.items():
+            box.setChecked(name == "bottom left")
+        self.window._change_placement_policy(0)
+        fixed = self.window._preview_cues_for_overlay(0)
+        self.assertEqual(len(fixed), 1)
+        self.assertEqual(fixed[0].anchor, "bottom left")
+        self.assertEqual(self.window.placement_previews[0]._mode, MODE_LOOP)
 
 
 if __name__ == "__main__":
