@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-21
+
+### Added
+
+- Optional Plex integration (Config URL + token): Tonight **Plex** library search uses file duration; **Plex now** imports an active Plex movie session into the lineup.
+- Explicit non-goal: no Bigscreen coupling and no auto house-clock Start from Plex.
+
 ## [0.2.7] - 2026-11-21
 
 ### Fixed
