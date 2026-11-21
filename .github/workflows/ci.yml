@@ -37,7 +37,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          python -m unittest test_app_update.py test_settings_ui.py -v
+          python -m unittest test_app_update.py test_settings_ui.py test_placement_preview.py -v
 
   security-audit:
     runs-on: ubuntu-latest

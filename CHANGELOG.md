@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Settings Tonight hub with sidebar (Tonight / Logo / Announcement / About), live placement previews, quiet dark cinema chrome, branded tray glyph.
+- Settings Tonight hub with sidebar (Tonight / Logo / Announcement / About), cinema-house placement previews (seats + glowing screen), quiet dark chrome, branded tray glyph.
 - Velopack-only Windows install/update path (Setup.exe + GitHub Releases), tag-gated `v*` workflow.
 - Tray About / Credits / Feedback, What's New (GitHub release notes), and Check for updates.
 - Label sync workflow + README single-install story with Lounge links.
