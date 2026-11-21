@@ -21,6 +21,8 @@ from duration_widgets import (
     qtime_to_seconds,
 )
 from lineup import TonightLineup, estimate_logo_appearances
+from placement_mode import CORNERS, PlacementPolicy
+import json
 from app_update import (
     bootstrap_velopack,
     check_for_updates,
@@ -254,6 +256,9 @@ class Settings(QWidget):
         self.opacity_sliders = []
         self.opacity_labels = []
         self.anchor_inputs = []
+        self.corner_checks = []
+        self.placement_mode_inputs = []
+        self.placement_policies = []
         self.horizontal_inputs = []
         self.vertical_inputs = []
         self.size_sliders = []
@@ -622,17 +627,34 @@ class Settings(QWidget):
         slider.setValue(max(0, min(100, value)))
         self.change_opacity(index, slider.value())
 
-        position = QHBoxLayout()
+        policy = self._load_placement_policy(index, overlay.anchor)
+        self.placement_policies.append(policy)
+        corner_row = QHBoxLayout()
+        corner_row.addWidget(QLabel('Corners'))
+        checks = {}
+        for corner in CORNERS:
+            box = QCheckBox(corner.title())
+            box.setChecked(corner in policy.corners)
+            box.setAccessibleName(f'{name} {corner}')
+            box.toggled.connect(lambda _checked=False, i=index: self._change_placement_policy(i))
+            checks[corner] = box
+            corner_row.addWidget(box)
+        self.corner_checks.append(checks)
+        layout.addLayout(corner_row)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel('Rotate'))
+        mode = QComboBox()
+        mode.addItems(['Fixed', 'Sequence', 'Random'])
+        mode.setAccessibleName(f'{name} corner rotate mode')
+        mode.setCurrentText(policy.mode.title())
+        mode.currentTextChanged.connect(lambda _value, i=index: self._change_placement_policy(i))
+        self.placement_mode_inputs.append(mode)
+        # Keep a hidden/compat anchor combo value for preview defaults.
         anchor = QComboBox()
         anchor.addItems(['Top left', 'Top right', 'Bottom left', 'Bottom right'])
-        anchor.setAccessibleName(f'{name} corner anchor')
-        saved_anchor = str(self.preferences.value(f'overlay{index + 1}/anchor', overlay.anchor))
-        anchor.setCurrentText(saved_anchor.replace('_', ' ').title() if '_' in saved_anchor else saved_anchor.capitalize())
-        # Preferences store "bottom left"; capitalize() only hits first word - normalize.
-        for i in range(anchor.count()):
-            if anchor.itemText(i).lower() == overlay.anchor or anchor.itemText(i).lower() == saved_anchor.lower():
-                anchor.setCurrentIndex(i)
-                break
+        anchor.setCurrentText(policy.corners[0].title())
+        anchor.hide()
+        mode_row.addWidget(mode)
         horizontal = QSpinBox()
         vertical = QSpinBox()
         for control, axis in ((horizontal, 'horizontal'), (vertical, 'vertical')):
@@ -641,13 +663,11 @@ class Settings(QWidget):
             control.setAccessibleName(f'{name} {axis} distance from corner')
             control.setValue(self.read_int(f'overlay{index + 1}/{axis}', 6, 0, 16000))
             control.setToolTip('Distance from the selected screen edge; limited to keep the overlay on screen.')
-        position.addWidget(QLabel('Corner'))
-        position.addWidget(anchor)
-        position.addWidget(QLabel('H'))
-        position.addWidget(horizontal)
-        position.addWidget(QLabel('V'))
-        position.addWidget(vertical)
-        layout.addLayout(position)
+        mode_row.addWidget(QLabel('H'))
+        mode_row.addWidget(horizontal)
+        mode_row.addWidget(QLabel('V'))
+        mode_row.addWidget(vertical)
+        layout.addLayout(mode_row)
 
         size_row = QHBoxLayout()
         size_label = QLabel()
@@ -664,10 +684,10 @@ class Settings(QWidget):
         self.vertical_inputs.append(vertical)
         self.size_sliders.append(size_slider)
         self.size_labels.append(size_label)
-        anchor.currentTextChanged.connect(lambda value, i=index: self.change_placement(i))
         horizontal.valueChanged.connect(lambda value, i=index: self.change_placement(i))
         vertical.valueChanged.connect(lambda value, i=index: self.change_placement(i))
         size_slider.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+        self._change_placement_policy(index)
 
         url_row = QHBoxLayout()
         url_label = QLabel()
@@ -821,9 +841,38 @@ class Settings(QWidget):
                 return
         for target in (0,1):self.set_image_choice(target,choice)
 
+    def _load_placement_policy(self, index, fallback_anchor: str) -> PlacementPolicy:
+        raw = str(self.preferences.value(f'overlay{index + 1}/placement_policy', '') or '')
+        if raw:
+            try:
+                return PlacementPolicy.from_dict(json.loads(raw))
+            except json.JSONDecodeError:
+                pass
+        return PlacementPolicy(corners=[fallback_anchor.lower()], mode='fixed')
+
+    def _change_placement_policy(self, index):
+        if index >= len(self.corner_checks) or index >= len(self.placement_mode_inputs):
+            return
+        corners = [name for name, box in self.corner_checks[index].items() if box.isChecked()]
+        mode = self.placement_mode_inputs[index].currentText().lower()
+        policy = PlacementPolicy(corners=corners or ['bottom left'], mode=mode)
+        if index < len(self.placement_policies):
+            self.placement_policies[index] = policy
+        else:
+            self.placement_policies.append(policy)
+        policy.reset()
+        self.anchor_inputs[index].setCurrentText(policy.corners[0].title())
+        self.preferences.setValue(f'overlay{index + 1}/placement_policy', json.dumps(policy.to_dict()))
+        self.preferences.setValue(f'overlay{index + 1}/anchor', policy.corners[0])
+        self.preferences.sync()
+        self.change_placement(index)
+
     def change_placement(self, index):
         overlay = self.overlays[index]
-        overlay.anchor = self.anchor_inputs[index].currentText().lower()
+        if index < len(self.placement_policies):
+            overlay.anchor = self.placement_policies[index].corners[0]
+        else:
+            overlay.anchor = self.anchor_inputs[index].currentText().lower()
         overlay.horizontal = self.horizontal_inputs[index].value()
         overlay.vertical = self.vertical_inputs[index].value()
         overlay.width_pixels = self.size_sliders[index].value()
@@ -1009,6 +1058,11 @@ class Settings(QWidget):
             title = active.temporary_title if active and active.index == index else None
             overlay.set_temporary_title(title)
             if active and active.index == index:
+                if not getattr(active, 'placement_applied', False) and index < len(self.placement_policies):
+                    overlay.anchor = self.placement_policies[index].next_anchor()
+                    overlay.apply_placement()
+                    active.placement_applied = True
+                    self.refresh_placement_preview(index)
                 overlay.set_animation(animation_frame(index, overlay.animation_style, active.age, active.duration))
                 overlay.show()
             else:
