@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-11-21
+
+### Fixed
+
+- Corners control is a square screen map with four corner tiles - no Top Left / Top Right text checkboxes.
+
 ## [0.2.5] - 2026-11-21
 
 ### Changed

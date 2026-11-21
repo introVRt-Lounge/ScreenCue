@@ -12,7 +12,10 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QPushButton,
+    QToolButton,
 )
+
+from corner_map import CornerMap
 
 
 class SettingsUiTests(unittest.TestCase):
@@ -93,27 +96,39 @@ class SettingsUiTests(unittest.TestCase):
             ]
             self.assertEqual(texts, expected)
 
-    def test_overlay_corners_are_2x2_grid(self):
+    def test_overlay_corners_are_visual_screen_map(self):
         for index, checks in enumerate(self.window.corner_checks):
             self.assertEqual(
                 set(checks),
                 {"top left", "top right", "bottom left", "bottom right"},
             )
             host = checks["top left"].parentWidget()
+            self.assertIsInstance(host, CornerMap)
+            self.assertEqual(host.objectName(), "CornerMap")
+            self.assertEqual(host.width(), host.height())
             grid = host.layout()
             self.assertIsInstance(grid, QGridLayout)
+            # Corners of a 3x3: empty center stretch, tiles only at screen corners.
             self.assertIs(grid.itemAtPosition(0, 0).widget(), checks["top left"])
-            self.assertIs(grid.itemAtPosition(0, 1).widget(), checks["top right"])
-            self.assertIs(grid.itemAtPosition(1, 0).widget(), checks["bottom left"])
-            self.assertIs(grid.itemAtPosition(1, 1).widget(), checks["bottom right"])
-            # No leftover "Rotate" / horizontal strip wording on the page.
+            self.assertIs(grid.itemAtPosition(0, 2).widget(), checks["top right"])
+            self.assertIs(grid.itemAtPosition(2, 0).widget(), checks["bottom left"])
+            self.assertIs(grid.itemAtPosition(2, 2).widget(), checks["bottom right"])
+            self.assertIsNone(grid.itemAtPosition(0, 1))
+            self.assertIsNone(grid.itemAtPosition(1, 1))
+            for tile in checks.values():
+                self.assertIsInstance(tile, QToolButton)
+                self.assertEqual(tile.text(), "")
+                self.assertTrue(tile.isCheckable())
             page = self.window.overlay_pages[index]
             for label in page.findChildren(QLabel):
                 self.assertNotIn("rotate", label.text().lower())
                 self.assertNotEqual(label.text().strip().lower(), "every")
                 self.assertNotEqual(label.text().strip().lower(), "show for")
+                self.assertNotIn("top left", label.text().lower())
             for box in page.findChildren(QCheckBox):
                 self.assertNotIn("rotate", box.text().lower())
+                self.assertNotIn("top left", box.text().lower())
+                self.assertNotIn("bottom right", box.text().lower())
 
     def test_overlay_timing_uses_interval_and_on_screen(self):
         for index, interval in enumerate(self.window.interval_inputs):

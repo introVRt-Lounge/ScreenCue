@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStan
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap, QFont
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
     QPushButton, QSystemTrayIcon, QMenu, QHBoxLayout, QSlider, QLineEdit, QSpinBox, QFormLayout, QComboBox, QScrollArea, QColorDialog, QCheckBox, QFileDialog, QMessageBox,
-    QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy, QGridLayout)
+    QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy)
 
 from about_dialog import AboutDialog, show_about as open_about_dialog
 from duration_widgets import (
@@ -21,6 +21,7 @@ from duration_widgets import (
     qtime_to_seconds,
 )
 from lineup import TonightLineup, estimate_logo_appearances
+from corner_map import CornerMap
 from placement_mode import CORNERS, PlacementPolicy
 import json
 from app_update import (
@@ -748,35 +749,15 @@ class Settings(QWidget):
         url_slider.valueChanged.connect(lambda value, i=index: self.change_url_size(i, value))
         self.change_url_size(index, url_slider.value())
 
-        # --- Corners (2x2 map) + Placement mode ---
+        # --- Corners (visual screen map) + Placement mode ---
         layout.addWidget(self._subsection_label('Corners'))
         policy = self._load_placement_policy(index, overlay.anchor)
         self.placement_policies.append(policy)
-        # 2x2 map: Top Left | Top Right / Bottom Left | Bottom Right
-        corner_host = QWidget()
-        corner_host.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
-        corner_grid = QGridLayout(corner_host)
-        corner_grid.setContentsMargins(0, 0, 0, 0)
-        corner_grid.setHorizontalSpacing(16)
-        corner_grid.setVerticalSpacing(6)
-        corner_grid.setColumnStretch(0, 1)
-        corner_grid.setColumnStretch(1, 1)
-        checks = {}
-        grid_cells = (
-            (0, 0, 'top left'),
-            (0, 1, 'top right'),
-            (1, 0, 'bottom left'),
-            (1, 1, 'bottom right'),
-        )
-        for row_i, col_i, corner in grid_cells:
-            box = QCheckBox(corner.title())
-            box.setChecked(corner in policy.corners)
-            box.setAccessibleName(f'{name} {corner}')
-            box.toggled.connect(lambda _checked=False, i=index: self._change_placement_policy(i))
-            checks[corner] = box
-            corner_grid.addWidget(box, row_i, col_i)
-        self.corner_checks.append(checks)
-        layout.addWidget(corner_host)
+        corner_map = CornerMap(accessible_prefix=name)
+        corner_map.set_corners(policy.corners)
+        corner_map.changed.connect(lambda i=index: self._change_placement_policy(i))
+        self.corner_checks.append(corner_map.buttons)
+        layout.addWidget(corner_map, alignment=Qt.AlignmentFlag.AlignLeft)
 
         mode_form = QFormLayout()
         mode = QComboBox()
