@@ -33,11 +33,14 @@ class SettingsUiTests(unittest.TestCase):
         self.assertEqual(labels, ["Tonight", "Logo", "Announcement", "About"])
 
     def test_tonight_hub_has_transport_above_fold(self):
-        self.assertIs(self.window.start_button.parent(), self.window.tonight_page)
-        self.assertIs(self.window.pause_button.parent(), self.window.tonight_page)
-        self.assertIs(self.window.reset_button.parent(), self.window.tonight_page)
-        self.assertIs(self.window.test_both_button.parent(), self.window.tonight_page)
+        self.assertTrue(self.window.start_button.isVisibleTo(self.window.tonight_page))
+        self.assertTrue(self.window.pause_button.isVisibleTo(self.window.tonight_page))
+        self.assertTrue(self.window.reset_button.isVisibleTo(self.window.tonight_page))
+        self.assertTrue(self.window.test_both_button.isVisibleTo(self.window.tonight_page))
         self.assertTrue(self.window.status_strip.isVisibleTo(self.window))
+        self.assertTrue(hasattr(self.window, "tonight_preview"))
+        self.assertIsNotNone(self.window.tonight_preview.canvas.pixmap())
+        self.assertFalse(self.window.tonight_preview.canvas.pixmap().isNull())
 
     def test_settings_has_no_quit_button(self):
         quit_buttons = [

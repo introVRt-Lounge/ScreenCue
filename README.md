@@ -22,7 +22,8 @@ In-app updates use the same Velopack channel. Releases are **tag-gated** (`v*`).
 Maintainer pack (Windows):
 
 ```powershell
-.\scripts\build-velopack.ps1 -Version 0.1.3
+.\scripts\build-velopack.ps1 -Version 0.1.5
+.\scripts\install-local.ps1
 ```
 
 ## Quick start (dev)
