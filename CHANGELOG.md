@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-11-21
+
+### Changed
+
+- Logo and Announcement settings split into Artwork / Timing / Appearance / Corners / Margins / Motion.
+- Corner picks are a 2x2 grid (screen map), not a horizontal strip.
+- Placement mode is labeled Placement (never Rotate); margins are their own From side / From edge fields.
+- Timing uses Interval and On screen labels instead of Every / show for.
+
 ## [0.2.4] - 2026-11-21
 
 ### Changed
