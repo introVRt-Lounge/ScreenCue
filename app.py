@@ -24,7 +24,7 @@ from app_update import (
     update_target_version,
 )
 from app_version import APP_VERSION
-from placement_preview import PlacementPreview
+from placement_preview import OverlayCue, PlacementPreview
 from ui_theme import (
     THEME_CHOICES,
     THEME_LABELS,
@@ -297,13 +297,29 @@ class Settings(QWidget):
         self.tonight_page = QWidget()
         self.tonight_page.setObjectName('TonightPage')
         self.tonight_page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        tonight = QVBoxLayout(self.tonight_page)
-        tonight.setContentsMargins(24, 20, 24, 20)
-        tonight.setSpacing(12)
+        tonight_outer = QHBoxLayout(self.tonight_page)
+        tonight_outer.setContentsMargins(16, 16, 16, 16)
+        tonight_outer.setSpacing(16)
+
+        self.tonight_preview = PlacementPreview()
+        tonight_outer.addWidget(self.tonight_preview, stretch=3)
+
+        tonight_scroll = QScrollArea()
+        tonight_scroll.setWidgetResizable(True)
+        tonight_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        tonight_scroll.setStyleSheet('QScrollArea { background: transparent; border: none; }')
+        tonight_host = QWidget()
+        tonight_host.setObjectName('ControlsHost')
+        tonight_host.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        tonight = QVBoxLayout(tonight_host)
+        tonight.setSpacing(10)
+        tonight_scroll.setWidget(tonight_host)
+        tonight_outer.addWidget(tonight_scroll, stretch=2)
+
         title = QLabel('Tonight')
         title.setObjectName('SectionTitle')
         tonight.addWidget(title)
-        muted = QLabel('Overlays appear on the primary display and let clicks pass through. Closing this window keeps ScreenCue in the tray.')
+        muted = QLabel('House view of tonight\'s cues. Overlays pass clicks through; closing this window keeps ScreenCue in the tray.')
         muted.setObjectName('Muted')
         muted.setWordWrap(True)
         tonight.addWidget(muted)
@@ -384,6 +400,7 @@ class Settings(QWidget):
             self.load_overlay_image(index)
             self.change_placement(index)
             self.refresh_placement_preview(index)
+        self.refresh_tonight_preview()
 
         # Custom pixmap icon (not live SystemIcons) - Windows blanks SystemIcons when assigned raw.
         self.tray = QSystemTrayIcon(app_icon(), self)
@@ -607,12 +624,40 @@ class Settings(QWidget):
             overlay.vertical,
             overlay.selected_opacity,
         )
+        self.refresh_tonight_preview()
+
+    def refresh_tonight_preview(self):
+        """House view: logo + announcement cues on the same film plane."""
+        if not hasattr(self, 'tonight_preview'):
+            return
+        cues = []
+        for index, overlay in enumerate(self.overlays):
+            if index == 1 and not self.enable_up_next.isChecked():
+                continue
+            image = getattr(overlay, 'rendered', None) or getattr(overlay, 'composition', None)
+            if image is None:
+                continue
+            if isinstance(image, QPixmap):
+                pix = QPixmap(image)
+            else:
+                pix = QPixmap.fromImage(image)
+            cues.append(
+                OverlayCue(
+                    pixmap=pix,
+                    anchor=overlay.anchor,
+                    horizontal=overlay.horizontal,
+                    vertical=overlay.vertical,
+                    opacity=overlay.selected_opacity,
+                )
+            )
+        self.tonight_preview.set_overlay_cues(cues)
 
     def reposition_overlays(self, *args):
         for overlay in self.overlays:
             overlay.rebuild_content()
         for index in range(len(self.overlays)):
             self.refresh_placement_preview(index)
+        self.refresh_tonight_preview()
 
     def read_int(self, key, default, low, high):
         try:
@@ -780,6 +825,7 @@ class Settings(QWidget):
         self.preferences.setValue('schedule/up_next_enabled', enabled)
         self.preferences.sync()
         self.render_timeline()
+        self.refresh_tonight_preview()
 
     def test_both(self):
         self.tick()

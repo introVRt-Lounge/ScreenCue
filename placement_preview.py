@@ -1,7 +1,9 @@
-"""Live placement preview: cinema house stage with overlay on the glowing screen."""
+"""Live placement preview: cinema house stage with overlay(s) on the glowing screen."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterable, Sequence
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPixmap, QRadialGradient
@@ -15,6 +17,15 @@ SCREEN_NORM = (0.270, 0.155, 0.460, 0.385)  # left, top, width, height of plate
 REFERENCE_SCREEN_WIDTH = 1920.0
 # Real 220px on 1920 is ~11%; boost so the cue is readable on the mini film plane.
 PREVIEW_SIZE_BOOST = 2.6
+
+
+@dataclass(frozen=True)
+class OverlayCue:
+    pixmap: QPixmap
+    anchor: str = "bottom left"
+    horizontal: int = 6
+    vertical: int = 6
+    opacity: float = 1.0
 
 
 def screen_rect_for_stage(stage: QRect) -> QRect:
@@ -48,6 +59,14 @@ def overlay_top_left(
     return QPoint(x, y)
 
 
+def _as_pixmap(image) -> QPixmap:
+    if isinstance(image, QImage):
+        return QPixmap.fromImage(image)
+    if isinstance(image, QPixmap):
+        return QPixmap(image)
+    return QPixmap()
+
+
 def _load_plate() -> QPixmap:
     if CINEMA_PLATE.exists():
         pix = QPixmap(str(CINEMA_PLATE))
@@ -68,6 +87,32 @@ def _load_plate() -> QPixmap:
     return fallback
 
 
+def _draw_cue(painter: QPainter, screen: QRect, cue: OverlayCue) -> None:
+    if cue.pixmap.isNull() or screen.width() <= 8:
+        return
+    natural = cue.pixmap.width() / REFERENCE_SCREEN_WIDTH
+    fraction = min(0.42, max(0.16, natural * PREVIEW_SIZE_BOOST))
+    target_w = max(24, int(screen.width() * fraction))
+    scaled = cue.pixmap.scaled(
+        QSize(
+            target_w,
+            max(16, int(target_w * cue.pixmap.height() / max(1, cue.pixmap.width()))),
+        ),
+        Qt.AspectRatioMode.KeepAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+    scale = screen.width() / REFERENCE_SCREEN_WIDTH
+    margin_x = max(2, int(cue.horizontal * scale * PREVIEW_SIZE_BOOST))
+    margin_y = max(2, int(cue.vertical * scale * PREVIEW_SIZE_BOOST))
+    pos = overlay_top_left(screen, scaled.size(), cue.anchor, margin_x, margin_y)
+    opacity = max(0.0, min(1.0, float(cue.opacity)))
+    painter.setOpacity(0.3 * opacity)
+    painter.drawPixmap(pos + QPoint(1, 1), scaled)
+    painter.setOpacity(opacity)
+    painter.drawPixmap(pos, scaled)
+    painter.setOpacity(1.0)
+
+
 class PlacementPreview(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -82,24 +127,25 @@ class PlacementPreview(QFrame):
         self.canvas.setScaledContents(False)
         layout.addWidget(self.canvas)
         self._plate = _load_plate()
-        self._overlay_pixmap = QPixmap()
-        self._anchor = "bottom left"
-        self._horizontal = 6
-        self._vertical = 6
-        self._opacity = 1.0
+        self._cues: list[OverlayCue] = []
         self.refresh()
 
     def set_overlay_image(self, image, anchor: str, horizontal: int, vertical: int, opacity: float = 1.0):
-        if isinstance(image, QImage):
-            self._overlay_pixmap = QPixmap.fromImage(image)
-        elif isinstance(image, QPixmap):
-            self._overlay_pixmap = QPixmap(image)
-        else:
-            self._overlay_pixmap = QPixmap()
-        self._anchor = (anchor or "bottom left").lower()
-        self._horizontal = max(0, int(horizontal))
-        self._vertical = max(0, int(vertical))
-        self._opacity = max(0.0, min(1.0, float(opacity)))
+        """Single-cue convenience used by Logo / Announcement pages."""
+        self.set_overlay_cues(
+            [
+                OverlayCue(
+                    pixmap=_as_pixmap(image),
+                    anchor=(anchor or "bottom left").lower(),
+                    horizontal=max(0, int(horizontal)),
+                    vertical=max(0, int(vertical)),
+                    opacity=max(0.0, min(1.0, float(opacity))),
+                )
+            ]
+        )
+
+    def set_overlay_cues(self, cues: Sequence[OverlayCue] | Iterable[OverlayCue]):
+        self._cues = [cue for cue in cues if cue is not None and not cue.pixmap.isNull()]
         self.refresh()
 
     def resizeEvent(self, event):
@@ -145,30 +191,10 @@ class PlacementPreview(QFrame):
         painter.setPen(QColor(220, 228, 240, 35))
         painter.drawRect(screen.adjusted(0, 0, -1, -1))
 
-
-        if not self._overlay_pixmap.isNull() and screen.width() > 8:
-            natural = self._overlay_pixmap.width() / REFERENCE_SCREEN_WIDTH
-            fraction = min(0.42, max(0.16, natural * PREVIEW_SIZE_BOOST))
-            target_w = max(24, int(screen.width() * fraction))
-            scaled = self._overlay_pixmap.scaled(
-                QSize(
-                    target_w,
-                    max(16, int(target_w * self._overlay_pixmap.height() / max(1, self._overlay_pixmap.width()))),
-                ),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            scale = screen.width() / REFERENCE_SCREEN_WIDTH
-            margin_x = max(2, int(self._horizontal * scale * PREVIEW_SIZE_BOOST))
-            margin_y = max(2, int(self._vertical * scale * PREVIEW_SIZE_BOOST))
-            pos = overlay_top_left(screen, scaled.size(), self._anchor, margin_x, margin_y)
-
+        if screen.width() > 8 and self._cues:
             painter.setClipRect(screen)
-            painter.setOpacity(0.3 * self._opacity)
-            painter.drawPixmap(pos + QPoint(1, 1), scaled)
-            painter.setOpacity(self._opacity)
-            painter.drawPixmap(pos, scaled)
-            painter.setOpacity(1.0)
+            for cue in self._cues:
+                _draw_cue(painter, screen, cue)
             painter.setClipping(False)
 
         vignette = QRadialGradient(stage.rect().center(), max(width, height) * 0.75)

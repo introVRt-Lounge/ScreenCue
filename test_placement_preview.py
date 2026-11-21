@@ -4,7 +4,7 @@ from __future__ import annotations
 import unittest
 
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QImage, QPixmap
 from PySide6.QtWidgets import QApplication
 
 import placement_preview as pp
@@ -58,6 +58,23 @@ class PlacementPreviewTests(unittest.TestCase):
         # House wall above the film plane must stay free of cyan branding.
         outside = pix.toImage().pixelColor(screen.left() + 16, max(2, oy + 6))
         self.assertLess(outside.blue() + outside.green(), 90)
+
+    def test_dual_cues_draw_two_corners(self):
+        widget = pp.PlacementPreview()
+        widget.resize(720, 420)
+        QApplication.processEvents()
+        left = QImage(120, 50, QImage.Format.Format_ARGB32)
+        left.fill(QColor("#65e5ff"))
+        right = QImage(120, 50, QImage.Format.Format_ARGB32)
+        right.fill(QColor("#ff66aa"))
+        widget.set_overlay_cues(
+            [
+                pp.OverlayCue(QPixmap.fromImage(left), "bottom left", 6, 6, 1.0),
+                pp.OverlayCue(QPixmap.fromImage(right), "top right", 6, 6, 1.0),
+            ]
+        )
+        self.assertEqual(len(widget._cues), 2)
+        self.assertFalse(widget.canvas.pixmap().isNull())
 
 
 if __name__ == "__main__":
