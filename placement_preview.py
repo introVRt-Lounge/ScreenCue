@@ -16,7 +16,7 @@ CINEMA_PLATE = ASSETS / "cinema-stage-plate.jpg"
 
 # Calibrated against assets/cinema-stage-plate.jpg (1280x720) - glowing film aperture.
 # Luminance edges of the hallway content: L~382 T~140 R~861 B~408 on the 1280x720 plate.
-SCREEN_NORM = (0.298, 0.194, 0.374, 0.372)  # left, top, width, height of plate
+SCREEN_NORM = (0.298, 0.194, 0.374, 0.372)  # left, top, width, height of full plate
 REFERENCE_SCREEN_WIDTH = 1920.0
 PREVIEW_SIZE_BOOST = 2.6
 PREVIEW_HOLD = 2.4
@@ -46,6 +46,31 @@ def screen_rect_for_stage(stage: QRect) -> QRect:
         max(1, int(stage.width() * width)),
         max(1, int(stage.height() * height)),
     )
+
+
+def fit_plate_to_stage(plate: QSize, stage: QSize) -> tuple[QRect, QRect]:
+    """Cover-fit the plate into the stage (crop overflow). Returns (dest, source).
+
+    dest is where the scaled plate is drawn (may extend outside stage).
+    source is the plate-pixel rect that lands inside the stage after the cover crop.
+    """
+    if plate.width() <= 0 or plate.height() <= 0 or stage.width() <= 0 or stage.height() <= 0:
+        return QRect(0, 0, max(1, stage.width()), max(1, stage.height())), QRect()
+    scale = max(stage.width() / plate.width(), stage.height() / plate.height())
+    fitted = QSize(max(1, int(round(plate.width() * scale))), max(1, int(round(plate.height() * scale))))
+    ox = (stage.width() - fitted.width()) // 2
+    oy = (stage.height() - fitted.height()) // 2
+    dest = QRect(ox, oy, fitted.width(), fitted.height())
+    # Visible window mapped back onto the plate.
+    vis = QRect(0, 0, stage.width(), stage.height()).intersected(dest)
+    if vis.isEmpty():
+        return dest, QRect()
+    sx = int(round((vis.left() - ox) / scale))
+    sy = int(round((vis.top() - oy) / scale))
+    sw = max(1, int(round(vis.width() / scale)))
+    sh = max(1, int(round(vis.height() / scale)))
+    source = QRect(sx, sy, sw, sh).intersected(QRect(0, 0, plate.width(), plate.height()))
+    return dest, source
 
 
 def overlay_top_left(
@@ -161,14 +186,14 @@ class PlacementPreview(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("PreviewFrame")
-        # Keep mins modest so Settings can favor the controls column (2:3 stretch).
-        self.setMinimumSize(260, 200)
+        # Narrow column OK: refresh cover-crops the plate so the stage fills the pane.
+        self.setMinimumSize(280, 240)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         self.canvas = QLabel()
         self.canvas.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.canvas.setMinimumSize(220, 160)
+        self.canvas.setMinimumSize(240, 200)
         self.canvas.setScaledContents(False)
         layout.addWidget(self.canvas)
         self._plate = _load_plate()
@@ -277,13 +302,14 @@ class PlacementPreview(QFrame):
 
         stage = QPixmap(width, height)
         stage.fill(QColor("#050608"))
+        # Cover-fit: scale up and crop left/right (or top/bottom) - never letterbox a postage stamp.
         fitted = self._plate.scaled(
             QSize(width, height),
-            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
             Qt.TransformationMode.SmoothTransformation,
         )
-        ox = max(0, (width - fitted.width()) // 2)
-        oy = max(0, (height - fitted.height()) // 2)
+        ox = (width - fitted.width()) // 2
+        oy = (height - fitted.height()) // 2
 
         painter = QPainter(stage)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -291,7 +317,8 @@ class PlacementPreview(QFrame):
         painter.drawPixmap(ox, oy, fitted)
 
         plate_rect = QRect(ox, oy, fitted.width(), fitted.height())
-        screen = screen_rect_for_stage(plate_rect)
+        stage_bounds = QRect(0, 0, width, height)
+        screen = screen_rect_for_stage(plate_rect).intersected(stage_bounds)
 
         bloom = QRadialGradient(screen.center(), max(screen.width(), screen.height()) * 0.7)
         bloom.setColorAt(0.0, QColor(255, 240, 210, 45))
