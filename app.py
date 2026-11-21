@@ -302,7 +302,8 @@ class Settings(QWidget):
         tonight_outer.setSpacing(16)
 
         self.tonight_preview = PlacementPreview()
-        tonight_outer.addWidget(self.tonight_preview, stretch=3)
+        # Preview is the minority column so right-hand controls stay wider / less scrolled.
+        tonight_outer.addWidget(self.tonight_preview, stretch=2)
 
         tonight_scroll = QScrollArea()
         tonight_scroll.setWidgetResizable(True)
@@ -314,7 +315,7 @@ class Settings(QWidget):
         tonight = QVBoxLayout(tonight_host)
         tonight.setSpacing(10)
         tonight_scroll.setWidget(tonight_host)
-        tonight_outer.addWidget(tonight_scroll, stretch=2)
+        tonight_outer.addWidget(tonight_scroll, stretch=3)
 
         title = QLabel('Tonight')
         title.setObjectName('SectionTitle')
@@ -438,7 +439,7 @@ class Settings(QWidget):
 
         preview = PlacementPreview()
         self.placement_previews.append(preview)
-        outer.addWidget(preview, stretch=3)
+        outer.addWidget(preview, stretch=2)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -450,7 +451,7 @@ class Settings(QWidget):
         layout = QVBoxLayout(controls_host)
         layout.setSpacing(10)
         scroll.setWidget(controls_host)
-        outer.addWidget(scroll, stretch=2)
+        outer.addWidget(scroll, stretch=3)
 
         heading = QLabel(name)
         heading.setObjectName('SectionTitle')

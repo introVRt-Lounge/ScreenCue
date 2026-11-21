@@ -58,6 +58,17 @@ class SettingsUiTests(unittest.TestCase):
         self.assertTrue(hasattr(self.window, "placement_previews"))
         self.assertEqual(len(self.window.placement_previews), 2)
 
+    def test_preview_column_narrower_than_controls(self):
+        """Cinema preview must leave the majority of width to the right-hand form."""
+        tonight_layout = self.window.tonight_page.layout()
+        self.assertLess(tonight_layout.stretch(0), tonight_layout.stretch(1))
+        self.assertGreaterEqual(tonight_layout.stretch(1), tonight_layout.stretch(0) + 1)
+
+        for preview in self.window.placement_previews:
+            layout = preview.parent().layout()
+            self.assertLess(layout.stretch(0), layout.stretch(1))
+            self.assertGreaterEqual(layout.stretch(1), layout.stretch(0) + 1)
+
     def test_theme_toggle_defaults_to_system(self):
         self.assertEqual(self.window.theme_preference, "system")
         self.assertEqual(self.window.theme_toggle.text(), "System")
