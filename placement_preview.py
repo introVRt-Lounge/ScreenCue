@@ -14,8 +14,9 @@ from animations import animation_frame, entrance_span
 ASSETS = Path(__file__).with_name("assets")
 CINEMA_PLATE = ASSETS / "cinema-stage-plate.jpg"
 
-# Calibrated against assets/cinema-stage-plate.jpg (1280x720) - glowing film rectangle.
-SCREEN_NORM = (0.270, 0.155, 0.460, 0.385)  # left, top, width, height of plate
+# Calibrated against assets/cinema-stage-plate.jpg (1280x720) - glowing film aperture.
+# Luminance edges of the hallway content: L~382 T~140 R~861 B~408 on the 1280x720 plate.
+SCREEN_NORM = (0.298, 0.194, 0.374, 0.372)  # left, top, width, height of plate
 REFERENCE_SCREEN_WIDTH = 1920.0
 PREVIEW_SIZE_BOOST = 2.6
 PREVIEW_HOLD = 2.4

@@ -18,13 +18,15 @@ class PlacementPreviewTests(unittest.TestCase):
     def test_screen_rect_is_calibrated_film_plane(self):
         stage = QRect(0, 0, 800, 450)
         screen = pp.screen_rect_for_stage(stage)
-        self.assertGreater(screen.left() / stage.width(), 0.20)
-        self.assertLess(screen.left() / stage.width(), 0.35)
-        self.assertGreater(screen.top() / stage.height(), 0.10)
-        self.assertLess(screen.top() / stage.height(), 0.25)
-        self.assertLess(screen.width() / stage.width(), 0.55)
-        self.assertGreater(screen.width() / screen.height(), 1.1)
-        self.assertLess(screen.bottom(), int(stage.height() * 0.62))
+        # Locked to luminance edges of cinema-stage-plate.jpg (~382,140)-(861,408).
+        self.assertAlmostEqual(screen.left() / stage.width(), 0.298, places=2)
+        self.assertAlmostEqual(screen.top() / stage.height(), 0.194, places=2)
+        self.assertAlmostEqual(screen.width() / stage.width(), 0.374, places=2)
+        self.assertAlmostEqual(screen.height() / stage.height(), 0.372, places=2)
+        self.assertLess(screen.bottom(), int(stage.height() * 0.60))
+        # ~16:9 film plane in plate pixels (~1.79), not a tall square patch.
+        self.assertGreater(screen.width() / screen.height(), 1.75)
+        self.assertLess(screen.width() / screen.height(), 2.1)
 
     def test_overlay_anchor_bottom_left_on_screen(self):
         screen = QRect(100, 40, 500, 200)
