@@ -59,7 +59,7 @@ class PlacementPreviewTests(unittest.TestCase):
         outside = pix.toImage().pixelColor(screen.left() + 16, max(2, oy + 6))
         self.assertLess(outside.blue() + outside.green(), 90)
 
-    def test_dual_cues_draw_two_corners(self):
+    def test_sequence_mode_never_stacks_two_cues(self):
         widget = pp.PlacementPreview()
         widget.resize(720, 420)
         QApplication.processEvents()
@@ -69,12 +69,44 @@ class PlacementPreviewTests(unittest.TestCase):
         right.fill(QColor("#ff66aa"))
         widget.set_overlay_cues(
             [
-                pp.OverlayCue(QPixmap.fromImage(left), "bottom left", 6, 6, 1.0),
-                pp.OverlayCue(QPixmap.fromImage(right), "top right", 6, 6, 1.0),
-            ]
+                pp.OverlayCue(
+                    QPixmap.fromImage(left),
+                    "bottom left",
+                    6,
+                    6,
+                    1.0,
+                    animation_style="None",
+                    overlay_index=0,
+                ),
+                pp.OverlayCue(
+                    QPixmap.fromImage(right),
+                    "top right",
+                    6,
+                    6,
+                    1.0,
+                    animation_style="None",
+                    overlay_index=1,
+                ),
+            ],
+            mode=pp.MODE_SEQUENCE,
         )
         self.assertEqual(len(widget._cues), 2)
-        self.assertFalse(widget.canvas.pixmap().isNull())
+        cue, age, duration = widget._active_cue_state()
+        self.assertIsNotNone(cue)
+        self.assertEqual(cue.overlay_index, 0)
+        # Jump into second cue window - still only one active.
+        widget._clock = pp.cue_duration(widget._cues[0]) + pp.PREVIEW_GAP + 0.2
+        cue2, _, _ = widget._active_cue_state()
+        self.assertIsNotNone(cue2)
+        self.assertEqual(cue2.overlay_index, 1)
+
+    def test_loop_mode_exposes_animation_style(self):
+        widget = pp.PlacementPreview()
+        image = QImage(80, 40, QImage.Format.Format_ARGB32)
+        image.fill(QColor("#65e5ff"))
+        widget.set_overlay_image(image, "bottom left", 6, 6, 1.0, animation_style="Slide + fade", overlay_index=0)
+        self.assertEqual(widget._cues[0].animation_style, "Slide + fade")
+        self.assertEqual(widget._mode, pp.MODE_LOOP)
 
 
 if __name__ == "__main__":
