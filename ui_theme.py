@@ -291,6 +291,29 @@ QFrame#PreviewFrame {{
   border: 1px solid {t["border_soft"]};
   border-radius: 8px;
 }}
+QFrame#CornerMap {{
+  background: {t["preview"]};
+  border: 1px solid {t["border"]};
+  border-radius: 8px;
+}}
+QToolButton#CornerTile {{
+  background: {t["check_bg"]};
+  border: 1px solid {t["border"]};
+  border-radius: 4px;
+  padding: 0;
+  margin: 0;
+}}
+QToolButton#CornerTile:hover {{
+  border-color: {t["accent"]};
+  background: {t["nav_hover"]};
+}}
+QToolButton#CornerTile:checked {{
+  background: {t["primary"]};
+  border-color: {t["accent"]};
+}}
+QToolButton#CornerTile:checked:hover {{
+  background: {t["primary_hover"]};
+}}
 """
 
 
