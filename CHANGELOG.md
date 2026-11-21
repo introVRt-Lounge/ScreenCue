@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-11-21
+
+### Added
+
+- Local lineup HTTP API (`GET/PUT /v1/lineup`, `GET /v1/health`) on configurable host/port (default `127.0.0.1:8765`, no auth). See `docs/LINEUP_API.md`.
+
 ## [0.2.2] - 2026-11-21
 
 ### Added
