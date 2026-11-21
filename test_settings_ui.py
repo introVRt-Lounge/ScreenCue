@@ -5,7 +5,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QLabel, QPushButton
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QCheckBox,
+    QGridLayout,
+    QLabel,
+    QPushButton,
+)
 
 
 class SettingsUiTests(unittest.TestCase):
@@ -75,6 +82,49 @@ class SettingsUiTests(unittest.TestCase):
             if label.objectName() == "SubsectionTitle"
         ]
         self.assertEqual(texts, ["House", "Lineup", "Announcement", "Run"])
+
+    def test_overlay_pages_have_section_labels(self):
+        expected = ["Artwork", "Timing", "Appearance", "Corners", "Margins", "Motion"]
+        for page in self.window.overlay_pages:
+            texts = [
+                label.text()
+                for label in page.findChildren(QLabel)
+                if label.objectName() == "SubsectionTitle"
+            ]
+            self.assertEqual(texts, expected)
+
+    def test_overlay_corners_are_2x2_grid(self):
+        for index, checks in enumerate(self.window.corner_checks):
+            self.assertEqual(
+                set(checks),
+                {"top left", "top right", "bottom left", "bottom right"},
+            )
+            host = checks["top left"].parentWidget()
+            grid = host.layout()
+            self.assertIsInstance(grid, QGridLayout)
+            self.assertIs(grid.itemAtPosition(0, 0).widget(), checks["top left"])
+            self.assertIs(grid.itemAtPosition(0, 1).widget(), checks["top right"])
+            self.assertIs(grid.itemAtPosition(1, 0).widget(), checks["bottom left"])
+            self.assertIs(grid.itemAtPosition(1, 1).widget(), checks["bottom right"])
+            # No leftover "Rotate" / horizontal strip wording on the page.
+            page = self.window.overlay_pages[index]
+            for label in page.findChildren(QLabel):
+                self.assertNotIn("rotate", label.text().lower())
+                self.assertNotEqual(label.text().strip().lower(), "every")
+                self.assertNotEqual(label.text().strip().lower(), "show for")
+            for box in page.findChildren(QCheckBox):
+                self.assertNotIn("rotate", box.text().lower())
+
+    def test_overlay_timing_uses_interval_and_on_screen(self):
+        for index, interval in enumerate(self.window.interval_inputs):
+            self.assertIn("interval", interval.accessibleName().lower())
+            duration = self.window.duration_inputs[index]
+            self.assertIn("duration", duration.accessibleName().lower())
+        for page in self.window.overlay_pages:
+            for label in page.findChildren(QLabel):
+                text = label.text().strip().lower()
+                self.assertNotEqual(text, "h")
+                self.assertNotEqual(text, "v")
 
     def test_preview_column_narrower_than_controls(self):
         """Cinema preview must leave the majority of width to the right-hand form."""
