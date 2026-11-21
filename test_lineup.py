@@ -16,7 +16,8 @@ class LineupTests(unittest.TestCase):
             year=2003,
             runtime_minutes=97,
             tmdb_id=10330,
-            source="tmdb",
+            plex_rating_key=217346,
+            source="plex",
         )
         raw = movie.to_dict()
         restored = ln.MovieEntry.from_dict(raw)
@@ -24,7 +25,8 @@ class LineupTests(unittest.TestCase):
         self.assertEqual(restored.year, 2003)
         self.assertEqual(restored.runtime_minutes, 97)
         self.assertEqual(restored.tmdb_id, 10330)
-        self.assertEqual(restored.source, "tmdb")
+        self.assertEqual(restored.plex_rating_key, 217346)
+        self.assertEqual(restored.source, "plex")
 
     def test_lineup_reorder_and_announcement_title(self):
         night = ln.TonightLineup.from_movies(

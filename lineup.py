@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Iterable, Sequence
 
 
-SOURCES = frozenset({"manual", "tmdb", "api"})
+SOURCES = frozenset({"manual", "tmdb", "api", "plex"})
 
 
 @dataclass
@@ -16,6 +16,7 @@ class MovieEntry:
     year: int | None = None
     runtime_minutes: int | None = None
     tmdb_id: int | None = None
+    plex_rating_key: int | None = None
     source: str = "manual"
 
     def __post_init__(self):
@@ -28,6 +29,8 @@ class MovieEntry:
             self.runtime_minutes = max(0, int(self.runtime_minutes))
         if self.tmdb_id is not None:
             self.tmdb_id = int(self.tmdb_id)
+        if self.plex_rating_key is not None:
+            self.plex_rating_key = int(self.plex_rating_key)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -35,6 +38,7 @@ class MovieEntry:
             "year": self.year,
             "runtime_minutes": self.runtime_minutes,
             "tmdb_id": self.tmdb_id,
+            "plex_rating_key": self.plex_rating_key,
             "source": self.source,
         }
 
@@ -46,6 +50,7 @@ class MovieEntry:
             year=_optional_int(data.get("year")),
             runtime_minutes=_optional_int(data.get("runtime_minutes")),
             tmdb_id=_optional_int(data.get("tmdb_id")),
+            plex_rating_key=_optional_int(data.get("plex_rating_key")),
             source=str(data.get("source") or "manual"),
         )
 
