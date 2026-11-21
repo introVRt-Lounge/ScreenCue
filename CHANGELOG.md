@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Settings appearance: System (default, follows Windows) / Light / Dark via a quiet status-strip toggle.
+
 ## [0.1.3] - 2026-11-21
 
 ### Fixed
