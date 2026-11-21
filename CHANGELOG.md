@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-11-21
+
+### Changed
+
+- Tonight UI split into House / Lineup / Announcement / Run sections.
+- Lineup is compact (1-2 film height), drag-to-reorder, inline edit + TMDB/remove - no Add|Up|Down button strip.
+
 ## [0.2.3] - 2026-11-21
 
 ### Added

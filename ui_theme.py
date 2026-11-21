@@ -273,6 +273,15 @@ QLabel#SectionTitle {{
   color: {t["title"]};
   background: transparent;
 }}
+QLabel#SubsectionTitle {{
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: {t["muted"]};
+  background: transparent;
+  margin-top: 6px;
+}}
 QLabel#Muted {{
   color: {t["muted"]};
   background: transparent;
