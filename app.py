@@ -14,6 +14,13 @@ from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
     QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy)
 
 from about_dialog import AboutDialog, show_about as open_about_dialog
+from duration_widgets import (
+    make_hm_edit,
+    make_ms_edit,
+    qtime_to_minutes,
+    qtime_to_seconds,
+)
+from lineup import TonightLineup, estimate_logo_appearances
 from app_update import (
     bootstrap_velopack,
     check_for_updates,
@@ -32,6 +39,7 @@ from ui_theme import (
     apply_settings_theme,
     normalize_theme_preference,
 )
+from tonight_lineup_widget import TonightLineupWidget
 from whats_new_dialog import show_whats_new as open_whats_new_dialog
 
 
@@ -209,6 +217,10 @@ def user_settings_path():
     return folder / 'settings.ini'
 
 
+def lineup_path_for_settings(settings_file: Path | str) -> Path:
+    return Path(settings_file).with_name('lineup.json')
+
+
 class Settings(QWidget):
     def __init__(self, app, settings_path=None):
         super().__init__()
@@ -216,6 +228,13 @@ class Settings(QWidget):
         self.preferences = QSettings(str(settings_path or user_settings_path()),
                                      QSettings.Format.IniFormat)
         self.image_store = ImageStore(Path(self.preferences.fileName()).parent)
+        self.lineup_path = lineup_path_for_settings(self.preferences.fileName())
+        self.lineup = TonightLineup.load(self.lineup_path)
+        if not self.lineup.movies:
+            legacy = str(self.preferences.value('content/movie', '') or '').strip()
+            if legacy:
+                self.lineup = TonightLineup.migrate_legacy_title(legacy)
+                self.lineup.save(self.lineup_path)
         self.setObjectName('SettingsRoot')
         self.setWindowTitle('ScreenCue - Settings')
         self.setWindowIcon(app_icon())
@@ -330,15 +349,22 @@ class Settings(QWidget):
         if saved_url == 'example.com':
             saved_url = 'tiny.cc/introVRt'
         self.url_input = QLineEdit(saved_url)
-        self.movie_input = QLineEdit(str(self.preferences.value('content/movie', '')))
-        self.heading_input = QLineEdit(str(self.preferences.value('content/heading', 'UP NEXT')))
+        self.heading_input = QLineEdit(str(self.preferences.value('content/heading', self.lineup.heading or 'UP NEXT')))
         self.url_input.setPlaceholderText('Your URL')
-        self.movie_input.setPlaceholderText('Blank skips scheduled announcements')
         self.heading_input.setPlaceholderText('UP NEXT')
         form.addRow('Logo URL', self.url_input)
         form.addRow('Announcement heading', self.heading_input)
-        form.addRow('Movie title / announcement', self.movie_input)
         tonight.addLayout(form)
+
+        self.lineup_widget = TonightLineupWidget()
+        self.lineup_widget.set_lineup(self.lineup)
+        self.lineup_widget.changed.connect(self.update_content)
+        tonight.addWidget(self.lineup_widget)
+
+        self.logo_count_label = QLabel('')
+        self.logo_count_label.setObjectName('Muted')
+        self.logo_count_label.setWordWrap(True)
+        tonight.addWidget(self.logo_count_label)
 
         self.up_next_color_button = QPushButton()
         self.up_next_color_button.setAccessibleName('Announcement heading accent color')
@@ -379,7 +405,6 @@ class Settings(QWidget):
         self.pages.addWidget(self.tonight_page)
 
         self.url_input.textChanged.connect(self.update_content)
-        self.movie_input.textChanged.connect(self.update_content)
         self.heading_input.textChanged.connect(self.update_content)
 
         for index, overlay in enumerate(self.overlays):
@@ -489,25 +514,23 @@ class Settings(QWidget):
         self.image_choices.append(str(self.preferences.value(f'overlay{index + 1}/image', '')))
 
         timing = QHBoxLayout()
-        interval = QSpinBox()
-        interval.setRange(1, 1440)
-        interval.setSuffix(' min')
-        interval.setValue((15, 45)[index])
-        interval.setAccessibleName(f'{name} interval in minutes')
-        duration = QSpinBox()
-        duration.setRange(1, 600)
-        duration.setSuffix(' sec')
-        duration.setValue((15, 20)[index])
-        duration.setAccessibleName(f'{name} display duration in seconds')
+        saved_interval = self.read_int(f'overlay{index + 1}/interval_minutes', (15, 45)[index], 1, 24 * 60)
+        saved_duration = self.read_int(f'overlay{index + 1}/duration_seconds', (15, 20)[index], 1, 59 * 60 + 59)
+        interval = make_hm_edit(saved_interval)
+        interval.setAccessibleName(f'{name} interval')
+        duration = make_ms_edit(saved_duration)
+        duration.setAccessibleName(f'{name} display duration')
         timing.addWidget(QLabel('Every'))
         timing.addWidget(interval)
         timing.addWidget(QLabel('show for'))
         timing.addWidget(duration)
         layout.addLayout(timing)
-        interval.valueChanged.connect(lambda value, i=index: self.change_interval(i, value))
-        duration.valueChanged.connect(lambda value, i=index: self.change_duration(i, value))
         self.interval_inputs.append(interval)
         self.duration_inputs.append(duration)
+        self.change_interval(index, saved_interval)
+        self.change_duration(index, saved_duration)
+        interval.timeChanged.connect(lambda _time, i=index: self.change_interval(i, qtime_to_minutes(_time) or 1))
+        duration.timeChanged.connect(lambda _time, i=index: self.change_duration(i, qtime_to_seconds(_time)))
 
         button = QPushButton(f'Preview {name}')
         self.preview_buttons.append(button)
@@ -817,19 +840,38 @@ class Settings(QWidget):
         self.refresh_placement_preview(index)
 
     def update_content(self):
+        self.lineup = self.lineup_widget.lineup()
+        self.lineup.heading = self.heading_input.text().strip() or 'UP NEXT'
+        announcement = self.lineup.announcement_title()
         self.overlays[0].subtitle = self.url_input.text()
-        self.overlays[1].subtitle = self.movie_input.text()
-        self.overlays[1].heading_text = self.heading_input.text()
-        self.timeline.movie_title = self.movie_input.text()
+        self.overlays[1].subtitle = announcement
+        self.overlays[1].heading_text = self.lineup.heading
+        self.timeline.movie_title = announcement
         self.overlays[1].server_url = self.url_input.text()
         for overlay in self.overlays:
             overlay.rebuild_content()
         self.preferences.setValue('content/url', self.url_input.text())
-        self.preferences.setValue('content/movie', self.movie_input.text())
-        self.preferences.setValue('content/heading', self.heading_input.text())
+        self.preferences.setValue('content/movie', announcement)
+        self.preferences.setValue('content/heading', self.lineup.heading)
         self.preferences.sync()
+        self.lineup.save(self.lineup_path)
+        self._refresh_logo_count_hint()
         for index in range(len(self.overlays)):
             self.refresh_placement_preview(index)
+
+    def _refresh_logo_count_hint(self):
+        if not hasattr(self, 'logo_count_label'):
+            return
+        runtime = self.lineup.first_runtime_minutes()
+        interval_minutes = max(1, qtime_to_minutes(self.interval_inputs[0].time()) if self.interval_inputs else 15)
+        count = estimate_logo_appearances(runtime, interval_minutes)
+        if count is None:
+            self.logo_count_label.setText('Add a runtime on the first film to estimate logo appearances.')
+        else:
+            self.logo_count_label.setText(
+                f'About {count} logo appearance{"s" if count != 1 else ""} during the first film '
+                f'({runtime} min · every {interval_minutes} min).'
+            )
 
     def change_animation(self, index, value):
         self.overlays[index].animation_style = value
@@ -854,11 +896,19 @@ class Settings(QWidget):
 
     def change_interval(self, index, minutes):
         self.tick()
+        minutes = max(1, int(minutes))
         self.timeline.set_interval(index, minutes * 60)
+        self.preferences.setValue(f'overlay{index + 1}/interval_minutes', minutes)
+        self.preferences.sync()
         self.refresh_timer_labels()
+        if index == 0:
+            self._refresh_logo_count_hint()
 
     def change_duration(self, index, seconds):
+        seconds = max(1, int(seconds))
         self.timeline.durations[index] = seconds
+        self.preferences.setValue(f'overlay{index + 1}/duration_seconds', seconds)
+        self.preferences.sync()
 
     def start_timers(self):
         self.tick()
@@ -907,7 +957,8 @@ class Settings(QWidget):
             seconds = math.ceil(self.timeline.remaining(index))
             minutes, seconds = divmod(seconds, 60)
             name = ('Logo + URL', 'Announcement')[index]
-            suffix = ' • disabled' if index == 1 and not self.timeline.up_next_enabled else (' • blank message: appearances skipped' if index == 1 and not self.movie_input.text().strip() else '')
+            blank = not self.timeline.movie_title.strip()
+            suffix = ' • disabled' if index == 1 and not self.timeline.up_next_enabled else (' • blank message: appearances skipped' if index == 1 and blank else '')
             label.setText(f'{name}: {minutes:02d}:{seconds:02d} • {self.timeline.state}{suffix}')
         self.start_button.setEnabled(self.timeline.state == 'stopped')
         self.pause_button.setEnabled(self.timeline.state != 'stopped')

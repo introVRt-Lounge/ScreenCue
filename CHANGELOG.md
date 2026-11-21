@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-21
+
+### Added
+
+- Tonight ordered movie lineup (add / remove / reorder) with runtime time fields and persistence in `lineup.json`.
+- Subtle first-film logo appearance estimate from runtime × logo interval.
+- Overlay interval / duration use proper time editors (`H:mm` / `m:ss`).
+
 ## [0.1.9] - 2026-11-21
 
 ### Fixed
