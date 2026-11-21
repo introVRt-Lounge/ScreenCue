@@ -13,6 +13,7 @@
 | Secret scanning / push protection | Enable when GitHub plan allows; until then rely on CI `secret-scan` + local discipline |
 | Dependabot | Version updates + security updates; auto-merge on green `ci` via `dependabot-auto-merge.yml` |
 | Path to public | Build OSS hygiene while private; flip visibility only after operator approval at 1.0 |
+| Releases | Tag-gated (`v*`) Velopack Setup.exe via `.github/workflows/release.yml` - no ZIP dual path |
 
 ## Local backup (Ariabel PC)
 

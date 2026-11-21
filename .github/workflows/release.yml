@@ -1,0 +1,117 @@
+name: Release
+
+# Tag-gated: push v1.2.3 (or workflow_dispatch with version input).
+# Single installer path: Velopack Setup.exe + update packages only.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Semver without leading v (e.g. 0.1.1). Creates tag v{version} assets."
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-tags
+  cancel-in-progress: false
+
+env:
+  VELOPACK_VERSION: "1.2.161"
+  PACK_ID: "ScreenCue"
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ inputs.version }}".TrimStart('v')
+          } else {
+            $v = "${{ github.ref_name }}".TrimStart('v')
+          }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Version must look like 0.1.1 (got '$v')"
+          }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=v$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Release version $v"
+
+      - name: Sync app_version.py with tag
+        shell: pwsh
+        run: |
+          $path = "app_version.py"
+          $text = Get-Content $path -Raw
+          $text = [regex]::Replace($text, 'APP_VERSION = "[^"]+"', "APP_VERSION = `"${{ steps.ver.outputs.version }}`"")
+          Set-Content -Path $path -Value $text -NoNewline
+
+      - name: Install Python deps
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Create venv for build script path
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
+
+      - name: Install vpk
+        shell: pwsh
+        run: dotnet tool install -g vpk --version ${{ env.VELOPACK_VERSION }}
+
+      - name: Download previous Velopack release (delta baseline)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          vpk download github `
+            --repoUrl "https://github.com/${{ github.repository }}" `
+            --token "${{ secrets.GITHUB_TOKEN }}" `
+            --outputDir artifacts/velopack
+
+      - name: Publish + Velopack pack
+        shell: pwsh
+        run: |
+          .\scripts\build-velopack.ps1 `
+            -Version "${{ steps.ver.outputs.version }}" `
+            -PackId "${{ env.PACK_ID }}" `
+            -VpkVersion "${{ env.VELOPACK_VERSION }}" `
+            -SkipToolInstall
+
+      - name: Upload Velopack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScreenCue-Setup
+          path: artifacts/velopack/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (Velopack)
+        shell: pwsh
+        run: |
+          vpk upload github `
+            --repoUrl "https://github.com/${{ github.repository }}" `
+            --token "${{ secrets.GITHUB_TOKEN }}" `
+            --outputDir artifacts/velopack `
+            --tag ${{ steps.ver.outputs.tag }} `
+            --releaseName "ScreenCue ${{ steps.ver.outputs.tag }}" `
+            --publish

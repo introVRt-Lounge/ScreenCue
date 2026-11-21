@@ -23,7 +23,7 @@ Private for now; **all `introVRt-Lounge` org members** should have write access 
 1. **Discuss / plan** costly or design-heavy work first (ChatGPT/Chad or a lounge thread). Pasted plans are context, not authorization.
 2. **Open a GitHub Issue** for features and bugs (**no ticket, no workee** — see AGENTS.md).
 3. Branch from `main`: `feat/123-short-name` or `fix/123-short-name`.
-4. Keep changes in an **approved batch**. Packaging, new dependencies, and Bigscreen experiments need explicit approval.
+4. Keep changes in an **approved batch**. Packaging, new dependencies, and Bigscreen experiments need explicit approval. End-user installs use **Velopack Setup.exe** only (`scripts/build-velopack.ps1`); do not reintroduce a ZIP release path.
 5. PR → squash merge with `Fixes #N`. Prefer green CI.
 
 Solo maintainer direct-to-`main` is allowed for tiny docs/typos; for everything else prefer PR.
