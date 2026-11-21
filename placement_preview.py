@@ -161,13 +161,14 @@ class PlacementPreview(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("PreviewFrame")
-        self.setMinimumSize(360, 240)
+        # Keep mins modest so Settings can favor the controls column (2:3 stretch).
+        self.setMinimumSize(260, 200)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         self.canvas = QLabel()
         self.canvas.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.canvas.setMinimumSize(320, 200)
+        self.canvas.setMinimumSize(220, 160)
         self.canvas.setScaledContents(False)
         layout.addWidget(self.canvas)
         self._plate = _load_plate()
@@ -271,8 +272,8 @@ class PlacementPreview(QFrame):
         self.refresh()
 
     def refresh(self):
-        width = max(320, self.canvas.width() or 480)
-        height = max(200, self.canvas.height() or 300)
+        width = max(220, self.canvas.width() or 400)
+        height = max(160, self.canvas.height() or 280)
 
         stage = QPixmap(width, height)
         stage.fill(QColor("#050608"))
