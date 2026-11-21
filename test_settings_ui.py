@@ -55,6 +55,11 @@ class SettingsUiTests(unittest.TestCase):
         self.assertTrue(hasattr(self.window, "placement_previews"))
         self.assertEqual(len(self.window.placement_previews), 2)
 
+    def test_theme_toggle_defaults_to_system(self):
+        self.assertEqual(self.window.theme_preference, "system")
+        self.assertEqual(self.window.theme_toggle.text(), "System")
+        self.assertTrue(self.window.theme_toggle.isVisibleTo(self.window))
+
 
 if __name__ == "__main__":
     unittest.main()

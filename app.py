@@ -8,7 +8,7 @@ from custom_images import ImageStore,ImageError
 from branding import compose, wordmark, tight_image, anchored_rect
 from pathlib import Path
 from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStandardPaths, QThread, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QFont
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap, QFont
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
     QPushButton, QSystemTrayIcon, QMenu, QHBoxLayout, QSlider, QLineEdit, QSpinBox, QFormLayout, QComboBox, QScrollArea, QColorDialog, QCheckBox, QFileDialog, QMessageBox,
     QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy)
@@ -25,7 +25,13 @@ from app_update import (
 )
 from app_version import APP_VERSION
 from placement_preview import PlacementPreview
-from ui_theme import apply_settings_theme
+from ui_theme import (
+    THEME_CHOICES,
+    THEME_LABELS,
+    THEME_SYSTEM,
+    apply_settings_theme,
+    normalize_theme_preference,
+)
 from whats_new_dialog import show_whats_new as open_whats_new_dialog
 
 
@@ -213,7 +219,10 @@ class Settings(QWidget):
         self.setObjectName('SettingsRoot')
         self.setWindowTitle('ScreenCue - Settings')
         self.setWindowIcon(app_icon())
-        apply_settings_theme(self)
+        self.theme_preference = normalize_theme_preference(
+            self.preferences.value('appearance/theme', THEME_SYSTEM)
+        )
+        apply_settings_theme(self, self.theme_preference)
         self.resize(980, min(760, app.primaryScreen().availableGeometry().height() - 40))
         self.timeline = Timeline()
         self.overlays = [Overlay('IntroVRt Lounge', 'tiny.cc/introVRt'),
@@ -267,7 +276,19 @@ class Settings(QWidget):
         hide = QPushButton('Hide All')
         hide.clicked.connect(self.hide_overlays)
         strip.addWidget(hide)
+        self.theme_toggle = QPushButton()
+        self.theme_toggle.setObjectName('ThemeToggle')
+        self.theme_toggle.setToolTip('Appearance: System follows Windows light/dark. Click to cycle System / Light / Dark.')
+        self.theme_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.theme_toggle.setFlat(True)
+        self.theme_toggle.clicked.connect(self.cycle_theme)
+        self._refresh_theme_toggle_label()
+        strip.addWidget(self.theme_toggle)
         right.addWidget(self.status_strip)
+        try:
+            QGuiApplication.styleHints().colorSchemeChanged.connect(self._on_system_color_scheme_changed)
+        except Exception:
+            pass
 
         self.pages = QStackedWidget()
         right.addWidget(self.pages, stretch=1)
@@ -665,6 +686,34 @@ class Settings(QWidget):
             self.size_labels[index].setText(f'Overlay {index + 1} width: {overlay.width_pixels} px (save failed)')
         self.refresh_placement_preview(index)
 
+    def _refresh_theme_toggle_label(self):
+        label = THEME_LABELS.get(self.theme_preference, 'System')
+        self.theme_toggle.setText(label)
+        self.theme_toggle.setAccessibleName(f'Appearance {label}')
+
+    def apply_theme_preference(self, preference: str):
+        self.theme_preference = normalize_theme_preference(preference)
+        apply_settings_theme(self, self.theme_preference)
+        self._refresh_theme_toggle_label()
+        # Re-assert heading swatch border after stylesheet refresh.
+        if hasattr(self, 'up_next_color_button'):
+            value = getattr(self.overlays[1], 'heading_color', '#65e5ff')
+            self.up_next_color_button.setStyleSheet(f'border-left: 12px solid {value}; padding: 6px;')
+
+    def cycle_theme(self):
+        order = list(THEME_CHOICES)
+        try:
+            next_pref = order[(order.index(self.theme_preference) + 1) % len(order)]
+        except ValueError:
+            next_pref = THEME_SYSTEM
+        self.apply_theme_preference(next_pref)
+        self.preferences.setValue('appearance/theme', self.theme_preference)
+        self.preferences.sync()
+
+    def _on_system_color_scheme_changed(self, *_args):
+        if self.theme_preference == THEME_SYSTEM:
+            self.apply_theme_preference(THEME_SYSTEM)
+
     def set_up_next_color(self, color):
         color = QColor(color)
         if not color.isValid():
@@ -672,7 +721,7 @@ class Settings(QWidget):
         color.setAlpha(255)
         value = color.name()
         self.overlays[1].heading_color = value
-        self.up_next_color_button.setText(f'Heading color: {value.upper()} — click to change')
+        self.up_next_color_button.setText(f'Heading color: {value.upper()} - click to change')
         self.up_next_color_button.setStyleSheet(f'border-left: 12px solid {value}; padding: 6px;')
         self.overlays[1].rebuild_content()
         self.preferences.setValue('appearance/up_next_color', value)
