@@ -1,193 +1,317 @@
-"""Quiet cinema chrome for ScreenCue settings."""
+"""Quiet cinema chrome for ScreenCue settings - light, dark, or system-follow."""
+from __future__ import annotations
+
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QColor, QGuiApplication, QPalette
 from PySide6.QtWidgets import QStyleFactory
 
+THEME_SYSTEM = "system"
+THEME_LIGHT = "light"
+THEME_DARK = "dark"
+THEME_CHOICES = (THEME_SYSTEM, THEME_LIGHT, THEME_DARK)
+THEME_LABELS = {
+    THEME_SYSTEM: "System",
+    THEME_LIGHT: "Light",
+    THEME_DARK: "Dark",
+}
 
-SETTINGS_STYLESHEET = """
-QWidget#SettingsRoot {
-  background: #1a1d24;
-  color: #e8eaed;
+_DARK = {
+    "window": "#1a1d24",
+    "base": "#0c0f16",
+    "alt": "#12151b",
+    "panel": "#1a1d24",
+    "text": "#e8eaed",
+    "muted": "#9aa3b2",
+    "border": "#2e3542",
+    "border_soft": "#2a303a",
+    "nav": "#12151b",
+    "nav_item": "#b0b6c0",
+    "nav_hover": "#1c222c",
+    "nav_selected_bg": "#243040",
+    "nav_selected_fg": "#65e5ff",
+    "input": "#0c0f16",
+    "input_focus": "#10141c",
+    "button": "#2a313c",
+    "button_border": "#3a4250",
+    "button_hover": "#343c49",
+    "button_pressed": "#1e2430",
+    "primary": "#1e4d5c",
+    "primary_hover": "#256575",
+    "primary_fg": "#e8fbff",
+    "accent": "#65e5ff",
+    "highlight": "#2a5a6e",
+    "placeholder": "#6a7382",
+    "preview": "#0d1016",
+    "check_bg": "#10131a",
+    "spin_btn": "#151922",
+    "title": "#ffffff",
+}
+
+_LIGHT = {
+    "window": "#f3f5f8",
+    "base": "#ffffff",
+    "alt": "#e8ecf2",
+    "panel": "#f3f5f8",
+    "text": "#1a1d24",
+    "muted": "#5c6573",
+    "border": "#c5cad3",
+    "border_soft": "#d0d5de",
+    "nav": "#e6eaef",
+    "nav_item": "#4a5260",
+    "nav_hover": "#dce2ea",
+    "nav_selected_bg": "#d4eef4",
+    "nav_selected_fg": "#0a6a7c",
+    "input": "#ffffff",
+    "input_focus": "#ffffff",
+    "button": "#e8ecf2",
+    "button_border": "#b8bfca",
+    "button_hover": "#dde3eb",
+    "button_pressed": "#d0d6e0",
+    "primary": "#1a7a8c",
+    "primary_hover": "#156878",
+    "primary_fg": "#ffffff",
+    "accent": "#0a7a8c",
+    "highlight": "#b8e0e8",
+    "placeholder": "#8a93a3",
+    "preview": "#1a1d24",
+    "check_bg": "#ffffff",
+    "spin_btn": "#e8ecf2",
+    "title": "#12151b",
+}
+
+
+def normalize_theme_preference(value) -> str:
+    text = str(value or THEME_SYSTEM).strip().lower()
+    if text in ("auto", "default", "follow"):
+        return THEME_SYSTEM
+    return text if text in THEME_CHOICES else THEME_SYSTEM
+
+
+def system_is_dark() -> bool:
+    try:
+        scheme = QGuiApplication.styleHints().colorScheme()
+        return scheme == Qt.ColorScheme.Dark
+    except Exception:
+        return True
+
+
+def resolve_effective_theme(preference: str) -> str:
+    pref = normalize_theme_preference(preference)
+    if pref == THEME_SYSTEM:
+        return THEME_DARK if system_is_dark() else THEME_LIGHT
+    return pref
+
+
+def _stylesheet(t: dict) -> str:
+    return f"""
+QWidget#SettingsRoot {{
+  background: {t["window"]};
+  color: {t["text"]};
   font-size: 13px;
-}
-QStackedWidget {
-  background: #1a1d24;
-}
+}}
+QStackedWidget {{
+  background: {t["window"]};
+}}
 QWidget#TonightPage,
 QWidget#OverlayPage,
 QWidget#AboutHost,
-QWidget#ControlsHost {
-  background: #1a1d24;
-  color: #e8eaed;
-}
-QLabel {
-  color: #e8eaed;
+QWidget#ControlsHost {{
+  background: {t["panel"]};
+  color: {t["text"]};
+}}
+QLabel {{
+  color: {t["text"]};
   background: transparent;
-}
-QListWidget#SettingsNav {
-  background: #12151b;
+}}
+QListWidget#SettingsNav {{
+  background: {t["nav"]};
   border: none;
-  border-right: 1px solid #2a303a;
+  border-right: 1px solid {t["border_soft"]};
   padding: 12px 8px;
   outline: none;
-}
-QListWidget#SettingsNav::item {
+}}
+QListWidget#SettingsNav::item {{
   padding: 10px 14px;
   margin: 2px 0;
   border-radius: 6px;
-  color: #b0b6c0;
-}
-QListWidget#SettingsNav::item:selected {
-  background: #243040;
-  color: #65e5ff;
+  color: {t["nav_item"]};
+}}
+QListWidget#SettingsNav::item:selected {{
+  background: {t["nav_selected_bg"]};
+  color: {t["nav_selected_fg"]};
   font-weight: 600;
-}
-QListWidget#SettingsNav::item:hover:!selected {
-  background: #1c222c;
-  color: #e8eaed;
-}
-QLineEdit, QSpinBox, QComboBox, QAbstractSpinBox {
-  background-color: #0c0f16;
-  border: 1px solid #2e3542;
+}}
+QListWidget#SettingsNav::item:hover:!selected {{
+  background: {t["nav_hover"]};
+  color: {t["text"]};
+}}
+QLineEdit, QSpinBox, QComboBox, QAbstractSpinBox {{
+  background-color: {t["input"]};
+  border: 1px solid {t["border"]};
   border-radius: 6px;
   padding: 6px 8px;
-  color: #e8eaed;
-  selection-background-color: #2a5a6e;
-}
-QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QAbstractSpinBox:focus {
-  border-color: #65e5ff;
-  background-color: #10141c;
-}
-QComboBox::drop-down {
+  color: {t["text"]};
+  selection-background-color: {t["highlight"]};
+}}
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QAbstractSpinBox:focus {{
+  border-color: {t["accent"]};
+  background-color: {t["input_focus"]};
+}}
+QComboBox::drop-down {{
   border: none;
   width: 22px;
-  background: #0c0f16;
-}
-QComboBox::down-arrow {
+  background: {t["input"]};
+}}
+QComboBox::down-arrow {{
   width: 10px;
   height: 10px;
-}
-QComboBox QAbstractItemView {
-  background: #0c0f16;
-  color: #e8eaed;
-  border: 1px solid #2e3542;
-  selection-background-color: #2a5a6e;
-}
-QSpinBox::up-button, QSpinBox::down-button {
-  background: #151922;
+}}
+QComboBox QAbstractItemView {{
+  background: {t["input"]};
+  color: {t["text"]};
+  border: 1px solid {t["border"]};
+  selection-background-color: {t["highlight"]};
+}}
+QSpinBox::up-button, QSpinBox::down-button {{
+  background: {t["spin_btn"]};
   border: none;
   width: 18px;
-}
-QSpinBox::up-button:hover, QSpinBox::down-button:hover {
-  background: #243040;
-}
-QPushButton {
-  background: #2a313c;
-  border: 1px solid #3a4250;
+}}
+QSpinBox::up-button:hover, QSpinBox::down-button:hover {{
+  background: {t["nav_hover"]};
+}}
+QPushButton {{
+  background: {t["button"]};
+  border: 1px solid {t["button_border"]};
   border-radius: 6px;
   padding: 8px 12px;
-  color: #e8eaed;
-}
-QPushButton:hover {
-  background: #343c49;
-  border-color: #65e5ff;
-}
-QPushButton:pressed {
-  background: #1e2430;
-}
-QPushButton#PrimaryButton {
-  background: #1e4d5c;
-  border-color: #65e5ff;
-  color: #e8fbff;
+  color: {t["text"]};
+}}
+QPushButton:hover {{
+  background: {t["button_hover"]};
+  border-color: {t["accent"]};
+}}
+QPushButton:pressed {{
+  background: {t["button_pressed"]};
+}}
+QPushButton#PrimaryButton {{
+  background: {t["primary"]};
+  border-color: {t["accent"]};
+  color: {t["primary_fg"]};
   font-weight: 600;
-}
-QPushButton#PrimaryButton:hover {
-  background: #256575;
-}
-QCheckBox {
-  spacing: 8px;
-  color: #e8eaed;
+}}
+QPushButton#PrimaryButton:hover {{
+  background: {t["primary_hover"]};
+}}
+QPushButton#ThemeToggle {{
   background: transparent;
-}
-QCheckBox::indicator {
+  border: 1px solid {t["border_soft"]};
+  border-radius: 6px;
+  padding: 4px 10px;
+  color: {t["muted"]};
+  font-size: 12px;
+  min-width: 72px;
+}}
+QPushButton#ThemeToggle:hover {{
+  color: {t["text"]};
+  border-color: {t["accent"]};
+  background: {t["nav_hover"]};
+}}
+QCheckBox {{
+  spacing: 8px;
+  color: {t["text"]};
+  background: transparent;
+}}
+QCheckBox::indicator {{
   width: 16px;
   height: 16px;
-  border: 1px solid #333a46;
+  border: 1px solid {t["border"]};
   border-radius: 3px;
-  background: #10131a;
-}
-QCheckBox::indicator:checked {
-  background: #1e4d5c;
-  border-color: #65e5ff;
-}
-QSlider {
+  background: {t["check_bg"]};
+}}
+QCheckBox::indicator:checked {{
+  background: {t["primary"]};
+  border-color: {t["accent"]};
+}}
+QSlider {{
   background: transparent;
-}
-QSlider::groove:horizontal {
+}}
+QSlider::groove:horizontal {{
   height: 6px;
-  background: #2a313c;
+  background: {t["button"]};
   border-radius: 3px;
-}
-QSlider::handle:horizontal {
+}}
+QSlider::handle:horizontal {{
   width: 14px;
   margin: -5px 0;
-  background: #65e5ff;
+  background: {t["accent"]};
   border-radius: 7px;
-}
-QScrollArea {
+}}
+QScrollArea {{
   border: none;
-  background: #1a1d24;
-}
-QScrollArea > QWidget > QWidget {
-  background: #1a1d24;
-}
-QScrollArea QWidget {
-  background: #1a1d24;
-  color: #e8eaed;
-}
-QWidget#StatusStrip {
-  background: #12151b;
-  border-bottom: 1px solid #2a303a;
-}
-QLabel#StatusCountdown {
-  color: #9aa3b2;
+  background: {t["window"]};
+}}
+QScrollArea > QWidget > QWidget {{
+  background: {t["window"]};
+}}
+QScrollArea QWidget {{
+  background: {t["window"]};
+  color: {t["text"]};
+}}
+QWidget#StatusStrip {{
+  background: {t["alt"]};
+  border-bottom: 1px solid {t["border_soft"]};
+}}
+QLabel#StatusCountdown {{
+  color: {t["muted"]};
   font-family: Consolas, "Segoe UI";
   background: transparent;
-}
-QLabel#SectionTitle {
+}}
+QLabel#SectionTitle {{
   font-size: 18px;
   font-weight: 700;
-  color: #ffffff;
+  color: {t["title"]};
   background: transparent;
-}
-QLabel#Muted {
-  color: #9aa3b2;
+}}
+QLabel#Muted {{
+  color: {t["muted"]};
   background: transparent;
-}
-QFrame#PreviewFrame {
-  background: #0d1016;
-  border: 1px solid #2a303a;
+}}
+QFrame#PreviewFrame {{
+  background: {t["preview"]};
+  border: 1px solid {t["border_soft"]};
   border-radius: 8px;
-}
+}}
 """
 
 
-def apply_settings_theme(widget) -> None:
-    # Fusion honors stylesheet Base/Window fills; Windows native often ignores them.
+def _palette_for(t: dict) -> QPalette:
+    palette = QPalette()
+    palette.setColor(QPalette.ColorRole.Window, QColor(t["window"]))
+    palette.setColor(QPalette.ColorRole.Base, QColor(t["base"]))
+    palette.setColor(QPalette.ColorRole.AlternateBase, QColor(t["alt"]))
+    palette.setColor(QPalette.ColorRole.Text, QColor(t["text"]))
+    palette.setColor(QPalette.ColorRole.WindowText, QColor(t["text"]))
+    palette.setColor(QPalette.ColorRole.Button, QColor(t["button"]))
+    palette.setColor(QPalette.ColorRole.ButtonText, QColor(t["text"]))
+    palette.setColor(QPalette.ColorRole.Highlight, QColor(t["highlight"]))
+    palette.setColor(QPalette.ColorRole.HighlightedText, QColor(t["primary_fg"]))
+    palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(t["placeholder"]))
+    return palette
+
+
+def apply_settings_theme(widget, preference: str = THEME_SYSTEM) -> str:
+    """Apply Settings chrome. Returns effective theme ('light' or 'dark')."""
     fusion = QStyleFactory.create("Fusion")
     if fusion is not None:
         widget.setStyle(fusion)
-    palette = widget.palette()
-    palette.setColor(QPalette.ColorRole.Window, QColor("#1a1d24"))
-    palette.setColor(QPalette.ColorRole.Base, QColor("#0c0f16"))
-    palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#12151b"))
-    palette.setColor(QPalette.ColorRole.Text, QColor("#e8eaed"))
-    palette.setColor(QPalette.ColorRole.WindowText, QColor("#e8eaed"))
-    palette.setColor(QPalette.ColorRole.Button, QColor("#2a313c"))
-    palette.setColor(QPalette.ColorRole.ButtonText, QColor("#e8eaed"))
-    palette.setColor(QPalette.ColorRole.Highlight, QColor("#2a5a6e"))
-    palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#e8fbff"))
-    palette.setColor(QPalette.ColorRole.PlaceholderText, QColor("#6a7382"))
-    widget.setPalette(palette)
-    widget.setStyleSheet(SETTINGS_STYLESHEET)
+    effective = resolve_effective_theme(preference)
+    tokens = _DARK if effective == THEME_DARK else _LIGHT
+    widget.setPalette(_palette_for(tokens))
+    widget.setStyleSheet(_stylesheet(tokens))
     widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    return effective
+
+
+# Back-compat for anything importing the old constant.
+SETTINGS_STYLESHEET = _stylesheet(_DARK)
