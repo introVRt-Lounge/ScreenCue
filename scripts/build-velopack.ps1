@@ -61,6 +61,7 @@ vpk pack `
     --packDir $publishDir `
     --mainExe ScreenCue.exe `
     --packTitle "ScreenCue" `
+    --packAuthors "introVRt Lounge" `
     --runtime win-x64 `
     --noPortable `
     --outputDir $velopackOut
