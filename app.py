@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStan
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap, QFont
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
     QPushButton, QSystemTrayIcon, QMenu, QHBoxLayout, QSlider, QLineEdit, QSpinBox, QFormLayout, QComboBox, QScrollArea, QColorDialog, QCheckBox, QFileDialog, QMessageBox,
-    QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy)
+    QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy, QGridLayout)
 
 from about_dialog import AboutDialog, show_about as open_about_dialog
 from duration_widgets import (
@@ -342,11 +342,6 @@ class Settings(QWidget):
         tonight_scroll.setWidget(tonight_host)
         tonight_outer.addWidget(tonight_scroll, stretch=3)
 
-        def subsection(text: str) -> QLabel:
-            label = QLabel(text)
-            label.setObjectName('SubsectionTitle')
-            return label
-
         title = QLabel('Tonight')
         title.setObjectName('SectionTitle')
         tonight.addWidget(title)
@@ -355,7 +350,7 @@ class Settings(QWidget):
         muted.setWordWrap(True)
         tonight.addWidget(muted)
 
-        tonight.addWidget(subsection('House'))
+        tonight.addWidget(self._subsection_label('House'))
         house = QFormLayout()
         saved_url = str(self.preferences.value('content/url', 'tiny.cc/introVRt'))
         if saved_url == 'example.com':
@@ -365,7 +360,7 @@ class Settings(QWidget):
         house.addRow('Logo URL', self.url_input)
         tonight.addLayout(house)
 
-        tonight.addWidget(subsection('Lineup'))
+        tonight.addWidget(self._subsection_label('Lineup'))
         self.lineup_widget = TonightLineupWidget(api_key_provider=self.tmdb_api_key)
         self.lineup_widget.set_lineup(self.lineup)
         self.lineup_widget.changed.connect(self.update_content)
@@ -375,7 +370,7 @@ class Settings(QWidget):
         self.logo_count_label.setWordWrap(True)
         tonight.addWidget(self.logo_count_label)
 
-        tonight.addWidget(subsection('Announcement'))
+        tonight.addWidget(self._subsection_label('Announcement'))
         announce = QFormLayout()
         self.heading_input = QLineEdit(str(self.preferences.value('content/heading', self.lineup.heading or 'UP NEXT')))
         self.heading_input.setPlaceholderText('UP NEXT')
@@ -405,7 +400,7 @@ class Settings(QWidget):
         self.enable_up_next.toggled.connect(self.change_up_next_enabled)
         tonight.addWidget(self.enable_up_next)
 
-        tonight.addWidget(subsection('Run'))
+        tonight.addWidget(self._subsection_label('Run'))
         self.test_both_button = QPushButton('Test both overlays')
         self.test_both_button.setObjectName('PrimaryButton')
         self.test_both_button.setToolTip('Animated logo, 3-second hold, exit; 1-second gap; animated announcement, 3-second hold, exit. Timers are unchanged.')
@@ -434,8 +429,10 @@ class Settings(QWidget):
         self.url_input.textChanged.connect(self.update_content)
         self.heading_input.textChanged.connect(self.update_content)
 
+        self.overlay_pages = []
         for index, overlay in enumerate(self.overlays):
             page = self._build_overlay_page(index, overlay)
+            self.overlay_pages.append(page)
             self.pages.addWidget(page)
 
         self.pages.addWidget(self._build_config_page())
@@ -609,6 +606,11 @@ class Settings(QWidget):
             before if before else None,
         )
 
+    def _subsection_label(self, text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName('SubsectionTitle')
+        return label
+
     def _build_overlay_page(self, index, overlay):
         name = ('Logo + URL', 'Announcement')[index]
         page = QWidget()
@@ -638,6 +640,8 @@ class Settings(QWidget):
         heading.setObjectName('SectionTitle')
         layout.addWidget(heading)
 
+        # --- Artwork ---
+        layout.addWidget(self._subsection_label('Artwork'))
         image_row = QHBoxLayout()
         thumbnail = QLabel()
         thumbnail.setFixedSize(86, 64)
@@ -669,17 +673,17 @@ class Settings(QWidget):
         self.image_labels.append(image_label)
         self.image_choices.append(str(self.preferences.value(f'overlay{index + 1}/image', '')))
 
-        timing = QHBoxLayout()
+        # --- Timing ---
+        layout.addWidget(self._subsection_label('Timing'))
+        timing = QFormLayout()
         saved_interval = self.read_int(f'overlay{index + 1}/interval_minutes', (15, 45)[index], 1, 24 * 60)
         saved_duration = self.read_int(f'overlay{index + 1}/duration_seconds', (15, 20)[index], 1, 59 * 60 + 59)
         interval = make_hm_edit(saved_interval)
         interval.setAccessibleName(f'{name} interval')
         duration = make_ms_edit(saved_duration)
         duration.setAccessibleName(f'{name} display duration')
-        timing.addWidget(QLabel('Every'))
-        timing.addWidget(interval)
-        timing.addWidget(QLabel('show for'))
-        timing.addWidget(duration)
+        timing.addRow('Interval', interval)
+        timing.addRow('On screen', duration)
         layout.addLayout(timing)
         self.interval_inputs.append(interval)
         self.duration_inputs.append(duration)
@@ -693,6 +697,8 @@ class Settings(QWidget):
         button.clicked.connect(lambda checked=False, i=index: self.preview(i))
         layout.addWidget(button)
 
+        # --- Appearance ---
+        layout.addWidget(self._subsection_label('Appearance'))
         label = QLabel()
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setRange(0, 100)
@@ -713,75 +719,27 @@ class Settings(QWidget):
         slider.setValue(max(0, min(100, value)))
         self.change_opacity(index, slider.value())
 
-        policy = self._load_placement_policy(index, overlay.anchor)
-        self.placement_policies.append(policy)
-        corner_row = QHBoxLayout()
-        corner_row.addWidget(QLabel('Corners'))
-        checks = {}
-        for corner in CORNERS:
-            box = QCheckBox(corner.title())
-            box.setChecked(corner in policy.corners)
-            box.setAccessibleName(f'{name} {corner}')
-            box.toggled.connect(lambda _checked=False, i=index: self._change_placement_policy(i))
-            checks[corner] = box
-            corner_row.addWidget(box)
-        self.corner_checks.append(checks)
-        layout.addLayout(corner_row)
-        mode_row = QHBoxLayout()
-        mode_row.addWidget(QLabel('Rotate'))
-        mode = QComboBox()
-        mode.addItems(['Fixed', 'Sequence', 'Random'])
-        mode.setAccessibleName(f'{name} corner rotate mode')
-        mode.setCurrentText(policy.mode.title())
-        mode.currentTextChanged.connect(lambda _value, i=index: self._change_placement_policy(i))
-        self.placement_mode_inputs.append(mode)
-        # Keep a hidden/compat anchor combo value for preview defaults.
-        anchor = QComboBox()
-        anchor.addItems(['Top left', 'Top right', 'Bottom left', 'Bottom right'])
-        anchor.setCurrentText(policy.corners[0].title())
-        anchor.hide()
-        mode_row.addWidget(mode)
-        horizontal = QSpinBox()
-        vertical = QSpinBox()
-        for control, axis in ((horizontal, 'horizontal'), (vertical, 'vertical')):
-            control.setRange(0, 16000)
-            control.setSuffix(' px')
-            control.setAccessibleName(f'{name} {axis} distance from corner')
-            control.setValue(self.read_int(f'overlay{index + 1}/{axis}', 6, 0, 16000))
-            control.setToolTip('Distance from the selected screen edge; limited to keep the overlay on screen.')
-        mode_row.addWidget(QLabel('H'))
-        mode_row.addWidget(horizontal)
-        mode_row.addWidget(QLabel('V'))
-        mode_row.addWidget(vertical)
-        layout.addLayout(mode_row)
-
-        size_row = QHBoxLayout()
         size_label = QLabel()
         size_slider = QSlider(Qt.Orientation.Horizontal)
         size_slider.setRange(60, 1000)
         size_slider.setAccessibleName(f'{name} overall size')
         size_slider.setToolTip('Sets the main logo/title width. Enlarged URLs can extend beyond this width without shrinking the logo.')
         size_slider.setValue(self.read_int(f'overlay{index + 1}/width', (220, 240)[index], 60, 1000))
+        size_row = QHBoxLayout()
         size_row.addWidget(size_label)
         size_row.addWidget(size_slider)
         layout.addLayout(size_row)
-        self.anchor_inputs.append(anchor)
-        self.horizontal_inputs.append(horizontal)
-        self.vertical_inputs.append(vertical)
         self.size_sliders.append(size_slider)
         self.size_labels.append(size_label)
-        horizontal.valueChanged.connect(lambda value, i=index: self.change_placement(i))
-        vertical.valueChanged.connect(lambda value, i=index: self.change_placement(i))
         size_slider.valueChanged.connect(lambda value, i=index: self.change_placement(i))
-        self._change_placement_policy(index)
 
-        url_row = QHBoxLayout()
         url_label = QLabel()
         url_slider = QSlider(Qt.Orientation.Horizontal)
         url_slider.setRange(40, 300)
         url_slider.setAccessibleName(f'Overlay {index + 1} URL size')
         url_slider.setValue(self.read_int(f'overlay{index + 1}/url_size', 100, 40, 300))
         url_slider.setToolTip('Scale only the URL and Discord icon; the logo and title sizes stay unchanged.')
+        url_row = QHBoxLayout()
         url_row.addWidget(url_label)
         url_row.addWidget(url_slider)
         layout.addLayout(url_row)
@@ -790,8 +748,83 @@ class Settings(QWidget):
         url_slider.valueChanged.connect(lambda value, i=index: self.change_url_size(i, value))
         self.change_url_size(index, url_slider.value())
 
-        animation_row = QHBoxLayout()
-        animation_row.addWidget(QLabel('Animation'))
+        # --- Corners (2x2 map) + Placement mode ---
+        layout.addWidget(self._subsection_label('Corners'))
+        policy = self._load_placement_policy(index, overlay.anchor)
+        self.placement_policies.append(policy)
+        # 2x2 map: Top Left | Top Right / Bottom Left | Bottom Right
+        corner_host = QWidget()
+        corner_host.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        corner_grid = QGridLayout(corner_host)
+        corner_grid.setContentsMargins(0, 0, 0, 0)
+        corner_grid.setHorizontalSpacing(16)
+        corner_grid.setVerticalSpacing(6)
+        corner_grid.setColumnStretch(0, 1)
+        corner_grid.setColumnStretch(1, 1)
+        checks = {}
+        grid_cells = (
+            (0, 0, 'top left'),
+            (0, 1, 'top right'),
+            (1, 0, 'bottom left'),
+            (1, 1, 'bottom right'),
+        )
+        for row_i, col_i, corner in grid_cells:
+            box = QCheckBox(corner.title())
+            box.setChecked(corner in policy.corners)
+            box.setAccessibleName(f'{name} {corner}')
+            box.toggled.connect(lambda _checked=False, i=index: self._change_placement_policy(i))
+            checks[corner] = box
+            corner_grid.addWidget(box, row_i, col_i)
+        self.corner_checks.append(checks)
+        layout.addWidget(corner_host)
+
+        mode_form = QFormLayout()
+        mode = QComboBox()
+        mode.addItems(['Fixed', 'Sequence', 'Random'])
+        mode.setAccessibleName(f'{name} placement mode')
+        mode.setToolTip(
+            'Fixed: always the first enabled corner. '
+            'Sequence / Random: cycle among enabled corners each appearance.'
+        )
+        mode.setCurrentText(policy.mode.title())
+        mode.currentTextChanged.connect(lambda _value, i=index: self._change_placement_policy(i))
+        self.placement_mode_inputs.append(mode)
+        # Placement - never "Rotate"; this picks corners, not spinning artwork.
+        mode_form.addRow('Placement', mode)
+        layout.addLayout(mode_form)
+
+        # Hidden compat combo for older preview paths.
+        anchor = QComboBox()
+        anchor.addItems(['Top left', 'Top right', 'Bottom left', 'Bottom right'])
+        anchor.setCurrentText(policy.corners[0].title())
+        anchor.hide()
+        self.anchor_inputs.append(anchor)
+
+        # --- Margins ---
+        layout.addWidget(self._subsection_label('Margins'))
+        margins = QFormLayout()
+        horizontal = QSpinBox()
+        vertical = QSpinBox()
+        for control, axis, label_text in (
+            (horizontal, 'horizontal', 'From side'),
+            (vertical, 'vertical', 'From edge'),
+        ):
+            control.setRange(0, 16000)
+            control.setSuffix(' px')
+            control.setAccessibleName(f'{name} {axis} distance from corner')
+            control.setValue(self.read_int(f'overlay{index + 1}/{axis}', 6, 0, 16000))
+            control.setToolTip('Distance from the selected screen edge; limited to keep the overlay on screen.')
+            margins.addRow(label_text, control)
+        layout.addLayout(margins)
+        self.horizontal_inputs.append(horizontal)
+        self.vertical_inputs.append(vertical)
+        horizontal.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+        vertical.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+        self._change_placement_policy(index)
+
+        # --- Motion ---
+        layout.addWidget(self._subsection_label('Motion'))
+        animation_form = QFormLayout()
         animation = QComboBox()
         animation.addItems(STYLES)
         saved_style = str(self.preferences.value(f'overlay{index + 1}/animation', 'Slide + fade'))
@@ -800,8 +833,8 @@ class Settings(QWidget):
         animation.setAccessibleName(f'Overlay {index + 1} animation style')
         animation.currentTextChanged.connect(lambda value, i=index: self.change_animation(i, value))
         self.animation_inputs.append(animation)
-        animation_row.addWidget(animation)
-        layout.addLayout(animation_row)
+        animation_form.addRow('Animation', animation)
+        layout.addLayout(animation_form)
         layout.addStretch(1)
         return page
 
