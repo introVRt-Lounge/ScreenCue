@@ -26,7 +26,10 @@ jobs:
           pip install -r requirements.txt
 
       - name: Byte-compile
-        run: python -m compileall -q -x '(^|/)(\.venv|release|package-)/' .
+        run: python -m compileall -q -x '(^|/)(\.venv|release|package-|artifacts)/' .
+
+      - name: Unit tests
+        run: python -m unittest test_app_update.py -v
 
   security-audit:
     runs-on: ubuntu-latest
