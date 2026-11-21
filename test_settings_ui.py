@@ -58,6 +58,14 @@ class SettingsUiTests(unittest.TestCase):
         self.assertTrue(hasattr(self.window, "placement_previews"))
         self.assertEqual(len(self.window.placement_previews), 2)
 
+    def test_tonight_has_lineup_widget(self):
+        self.assertTrue(hasattr(self.window, "lineup_widget"))
+        self.window.lineup_widget._add_blank()
+        self.window.lineup_widget.title_edit.setText("Test Film")
+        self.window.lineup_widget._apply_editor()
+        self.window.update_content()
+        self.assertEqual(self.window.timeline.movie_title, "Test Film")
+
     def test_preview_column_narrower_than_controls(self):
         """Cinema preview must leave the majority of width to the right-hand form."""
         tonight_layout = self.window.tonight_page.layout()
