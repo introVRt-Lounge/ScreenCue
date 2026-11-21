@@ -4,7 +4,7 @@ from __future__ import annotations
 import webbrowser
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QFont
+from PySide6.QtGui import QDesktopServices, QFont, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from app_update import current_version
 from app_version import APP_NAME
+from branding import wordmark
 from lounge_links import (
     DISCORD_INVITE,
     FEEDBACK_ISSUES,
@@ -65,17 +66,33 @@ def _section(title: str) -> QLabel:
 
 
 class AboutDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, embedded: bool = False):
         super().__init__(parent)
         self.setWindowTitle(f"About - {APP_NAME}")
-        self.setModal(True)
-        self.resize(520, 520)
+        self.setModal(not embedded)
+        if not embedded:
+            self.resize(520, 520)
+
+        from PySide6.QtWidgets import QFrame
 
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         body = QWidget()
         stack = QVBoxLayout(body)
         stack.setSpacing(8)
+        stack.setContentsMargins(24 if embedded else 8, 20 if embedded else 8, 24 if embedded else 8, 8)
+
+        try:
+            mark = QLabel()
+            mark.setPixmap(
+                QPixmap.fromImage(wordmark()).scaled(
+                    220, 90, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+                )
+            )
+            stack.addWidget(mark)
+        except Exception:
+            pass
 
         title = QLabel(APP_NAME)
         title_font = QFont(title.font())
@@ -119,11 +136,13 @@ class AboutDialog(QDialog):
 
         scroll.setWidget(body)
         root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
         root.addWidget(scroll)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        close = buttons.button(QDialogButtonBox.StandardButton.Close)
-        close.clicked.connect(self.accept)
-        root.addWidget(buttons)
+        if not embedded:
+            buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+            close = buttons.button(QDialogButtonBox.StandardButton.Close)
+            close.clicked.connect(self.accept)
+            root.addWidget(buttons)
 
 
 def show_about(parent=None) -> None:
