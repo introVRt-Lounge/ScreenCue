@@ -3,11 +3,14 @@ from __future__ import annotations
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -20,10 +23,11 @@ from lineup import MovieEntry, TonightLineup
 class TonightLineupWidget(QWidget):
     changed = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, api_key_provider=None):
         super().__init__(parent)
         self._lineup = TonightLineup()
         self._loading = False
+        self._api_key_provider = api_key_provider
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -65,14 +69,23 @@ class TonightLineupWidget(QWidget):
 
         buttons = QHBoxLayout()
         self.add_button = QPushButton("Add")
+        self.search_button = QPushButton("Search TMDB")
+        self.search_button.setToolTip("Requires a TMDB API key on the Config page.")
         self.remove_button = QPushButton("Remove")
         self.up_button = QPushButton("Up")
         self.down_button = QPushButton("Down")
-        for button in (self.add_button, self.remove_button, self.up_button, self.down_button):
+        for button in (
+            self.add_button,
+            self.search_button,
+            self.remove_button,
+            self.up_button,
+            self.down_button,
+        ):
             buttons.addWidget(button)
         root.addLayout(buttons)
 
         self.add_button.clicked.connect(self._add_blank)
+        self.search_button.clicked.connect(self._search_tmdb)
         self.remove_button.clicked.connect(self._remove_selected)
         self.up_button.clicked.connect(lambda: self._nudge(-1))
         self.down_button.clicked.connect(lambda: self._nudge(1))
@@ -181,3 +194,69 @@ class TonightLineupWidget(QWidget):
             return
         self._lineup.move(row, target)
         self._reload_list(select=target)
+
+    def _search_tmdb(self) -> None:
+        import tmdb
+
+        key = ""
+        if callable(self._api_key_provider):
+            key = (self._api_key_provider() or "").strip()
+        if not key:
+            QMessageBox.information(
+                self,
+                "TMDB",
+                "Add a TMDB API key on the Config page first.",
+            )
+            return
+        query = self.title_edit.text().strip() or "a"
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Search TMDB")
+        layout = QVBoxLayout(dialog)
+        query_edit = QLineEdit(query)
+        query_edit.setPlaceholderText("Search title")
+        layout.addWidget(query_edit)
+        results = QListWidget()
+        layout.addWidget(results)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        layout.addWidget(buttons)
+        hits: list[dict] = []
+
+        def run_search():
+            nonlocal hits
+            results.clear()
+            try:
+                hits = tmdb.search_movies(key, query_edit.text())
+            except tmdb.TmdbError as err:
+                QMessageBox.warning(dialog, "TMDB", str(err))
+                hits = []
+                return
+            for hit in hits:
+                year = f" ({hit['year']})" if hit.get("year") else ""
+                results.addItem(f"{hit['title']}{year}")
+
+        query_edit.returnPressed.connect(run_search)
+        search_btn = QPushButton("Search")
+        search_btn.clicked.connect(run_search)
+        layout.insertWidget(1, search_btn)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        run_search()
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        row = results.currentRow()
+        if row < 0 or row >= len(hits):
+            return
+        try:
+            entry = tmdb.movie_to_entry(key, hits[row]["id"])
+        except tmdb.TmdbError as err:
+            QMessageBox.warning(self, "TMDB", str(err))
+            return
+        selected = self._selected_row()
+        if selected < 0:
+            self._lineup.add(entry)
+            self._reload_list(select=len(self._lineup.movies) - 1)
+        else:
+            self._lineup.movies[selected] = entry
+            self._reload_list(select=selected)

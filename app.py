@@ -273,7 +273,7 @@ class Settings(QWidget):
         self.nav = QListWidget()
         self.nav.setObjectName('SettingsNav')
         self.nav.setFixedWidth(168)
-        for label in ('Tonight', 'Logo', 'Announcement', 'About'):
+        for label in ('Tonight', 'Logo', 'Announcement', 'Config', 'About'):
             QListWidgetItem(label, self.nav)
         self.nav.setCurrentRow(0)
         root.addWidget(self.nav)
@@ -356,10 +356,24 @@ class Settings(QWidget):
         form.addRow('Announcement heading', self.heading_input)
         tonight.addLayout(form)
 
-        self.lineup_widget = TonightLineupWidget()
+        self.lineup_widget = TonightLineupWidget(api_key_provider=self.tmdb_api_key)
         self.lineup_widget.set_lineup(self.lineup)
         self.lineup_widget.changed.connect(self.update_content)
         tonight.addWidget(self.lineup_widget)
+
+        announce_row = QHBoxLayout()
+        announce_row.addWidget(QLabel('Announce'))
+        self.announce_before_end = QSpinBox()
+        self.announce_before_end.setRange(0, 180)
+        self.announce_before_end.setSuffix(' min before first film ends')
+        self.announce_before_end.setSpecialValueText('use Logo/Announcement intervals')
+        self.announce_before_end.setValue(int(self.lineup.announce_before_end_minutes or 0))
+        self.announce_before_end.setToolTip(
+            'When Start is pressed, fire the announcement once this many minutes before the first film runtime ends. 0 keeps the regular announcement interval.'
+        )
+        self.announce_before_end.valueChanged.connect(self._change_announce_before_end)
+        announce_row.addWidget(self.announce_before_end, stretch=1)
+        tonight.addLayout(announce_row)
 
         self.logo_count_label = QLabel('')
         self.logo_count_label.setObjectName('Muted')
@@ -411,6 +425,8 @@ class Settings(QWidget):
             page = self._build_overlay_page(index, overlay)
             self.pages.addWidget(page)
 
+        self.pages.addWidget(self._build_config_page())
+
         about_host = QWidget()
         about_host.setObjectName('AboutHost')
         about_host.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -422,6 +438,7 @@ class Settings(QWidget):
         self.pages.addWidget(about_host)
 
         self.update_content()
+        self._sync_announce_before_end()
         for index in range(2):
             self.load_overlay_image(index)
             self.change_placement(index)
@@ -452,6 +469,54 @@ class Settings(QWidget):
         self.tick_timer.start()
         self.refresh_timer_labels()
         app.primaryScreen().geometryChanged.connect(self.reposition_overlays)
+
+    def tmdb_api_key(self) -> str:
+        return str(self.preferences.value('integrations/tmdb_api_key', '') or '')
+
+    def _build_config_page(self):
+        page = QWidget()
+        page.setObjectName('ConfigPage')
+        page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(10)
+        title = QLabel('Config')
+        title.setObjectName('SectionTitle')
+        layout.addWidget(title)
+        muted = QLabel('Integrations stay on this machine under LocalAppData. Keys are never committed.')
+        muted.setObjectName('Muted')
+        muted.setWordWrap(True)
+        layout.addWidget(muted)
+        form = QFormLayout()
+        self.tmdb_key_input = QLineEdit(self.tmdb_api_key())
+        self.tmdb_key_input.setEchoMode(QLineEdit.EchoMode.Password)
+        self.tmdb_key_input.setPlaceholderText('TMDB v3 API key')
+        self.tmdb_key_input.setAccessibleName('TMDB API key')
+        self.tmdb_key_input.editingFinished.connect(self._save_tmdb_key)
+        form.addRow('TMDB API key', self.tmdb_key_input)
+        layout.addLayout(form)
+        tip = QLabel('Create a key at themoviedb.org → Settings → API. Tonight → Search TMDB uses it to fill title, year, and runtime.')
+        tip.setObjectName('Muted')
+        tip.setWordWrap(True)
+        layout.addWidget(tip)
+        layout.addStretch(1)
+        return page
+
+    def _save_tmdb_key(self):
+        self.preferences.setValue('integrations/tmdb_api_key', self.tmdb_key_input.text().strip())
+        self.preferences.sync()
+
+    def _change_announce_before_end(self, value: int):
+        self.lineup.announce_before_end_minutes = value or None
+        self.lineup.save(self.lineup_path)
+        self._sync_announce_before_end()
+
+    def _sync_announce_before_end(self):
+        before = self.lineup.announce_before_end_minutes
+        self.timeline.configure_announce_before_end(
+            self.lineup.first_runtime_minutes(),
+            before if before else None,
+        )
 
     def _build_overlay_page(self, index, overlay):
         name = ('Logo + URL', 'Announcement')[index]
@@ -855,6 +920,7 @@ class Settings(QWidget):
         self.preferences.setValue('content/heading', self.lineup.heading)
         self.preferences.sync()
         self.lineup.save(self.lineup_path)
+        self._sync_announce_before_end()
         self._refresh_logo_count_hint()
         for index in range(len(self.overlays)):
             self.refresh_placement_preview(index)
