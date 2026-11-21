@@ -64,6 +64,9 @@ class Timeline:
         self.movie_title = ''
         self.up_next_enabled = True
         self.test_sequence = None
+        # One-shot announcement at house-clock elapsed seconds (first-film end offset).
+        self.announce_at_elapsed = None
+        self.announce_fired = False
 
     @property
     def display_active(self):
@@ -85,10 +88,19 @@ class Timeline:
                 self.active = None
                 self.gap_left = self.gap
 
+    def configure_announce_before_end(self, runtime_minutes, before_end_minutes):
+        """Schedule a single announcement relative to first-film runtime after Start."""
+        from lineup import announce_at_elapsed_minutes
+
+        at = announce_at_elapsed_minutes(runtime_minutes, before_end_minutes)
+        self.announce_at_elapsed = float(at * 60) if at is not None else None
+        self.announce_fired = False
+
     def start(self):
         if self.state == 'stopped':
             self.elapsed = 0.0
             self.deadlines = list(self.intervals)
+            self.announce_fired = False
             self.hide_all()
             self.state = 'running'
 
@@ -100,6 +112,7 @@ class Timeline:
         self.state = 'stopped'
         self.elapsed = 0.0
         self.deadlines = list(self.intervals)
+        self.announce_fired = False
         self.hide_all()
 
     def set_interval(self, index, seconds):
@@ -143,12 +156,24 @@ class Timeline:
                 self.gap_left = max(0.0, self.gap_left - dt)
         due = []
         if self.state == 'running':
+            one_shot_announce = self.announce_at_elapsed is not None
             for index in range(2):
+                if index == 1 and one_shot_announce:
+                    continue  # first-film end offset owns announcement scheduling
                 if self.elapsed >= self.deadlines[index]:
                     due.append((self.deadlines[index], index))
                     # Keep the original cadence; collapse missed cycles after sleep.
                     missed = math.floor((self.elapsed - self.deadlines[index]) / self.intervals[index]) + 1
                     self.deadlines[index] += missed * self.intervals[index]
+            if (
+                one_shot_announce
+                and not self.announce_fired
+                and self.elapsed >= self.announce_at_elapsed
+                and self.up_next_enabled
+                and self.movie_title.strip()
+            ):
+                self.announce_fired = True
+                due.append((self.announce_at_elapsed, 1))
             for _, index in sorted(due):
                 if index == 1 and (not self.up_next_enabled or not self.movie_title.strip()):
                     continue
