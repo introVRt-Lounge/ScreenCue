@@ -7,7 +7,7 @@ No authentication. Default bind: `127.0.0.1:8765` (Config page can change host/p
 ### `GET /v1/health`
 
 ```json
-{ "ok": true, "version": "0.2.3" }
+{ "ok": true, "version": "0.3.0" }
 ```
 
 ### `GET /v1/lineup`
@@ -26,13 +26,15 @@ Replace the lineup. Example:
       "year": 2003,
       "runtime_minutes": 97,
       "tmdb_id": 10330,
+      "plex_rating_key": null,
       "source": "api"
     },
     {
       "title": "The Matrix",
       "year": 1999,
       "runtime_minutes": 136,
-      "source": "api"
+      "source": "plex",
+      "plex_rating_key": 217346
     }
   ],
   "announce_before_end_minutes": 10,
