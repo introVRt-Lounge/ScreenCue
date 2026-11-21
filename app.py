@@ -10,9 +10,10 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStandardPaths, QThread, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QFont
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
-    QPushButton, QSystemTrayIcon, QMenu, QHBoxLayout, QSlider, QLineEdit, QSpinBox, QFormLayout, QComboBox, QScrollArea, QColorDialog, QCheckBox, QFileDialog, QMessageBox)
+    QPushButton, QSystemTrayIcon, QMenu, QHBoxLayout, QSlider, QLineEdit, QSpinBox, QFormLayout, QComboBox, QScrollArea, QColorDialog, QCheckBox, QFileDialog, QMessageBox,
+    QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy)
 
-from about_dialog import show_about as open_about_dialog
+from about_dialog import AboutDialog, show_about as open_about_dialog
 from app_update import (
     bootstrap_velopack,
     check_for_updates,
@@ -23,6 +24,8 @@ from app_update import (
     update_target_version,
 )
 from app_version import APP_VERSION
+from placement_preview import PlacementPreview
+from ui_theme import apply_settings_theme
 from whats_new_dialog import show_whats_new as open_whats_new_dialog
 
 
@@ -49,15 +52,21 @@ class _UpdateCheckWorker(QThread):
 
 
 def app_icon():
+    """Branded tray/window glyph - cyan/magenta Lounge cue, not a purple M."""
     pixmap = QPixmap(64, 64)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
-    painter.setBrush(QColor('#7048c6'))
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setBrush(QColor('#1a1d24'))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.drawRoundedRect(2, 2, 60, 60, 14, 14)
+    painter.setBrush(QColor('#65e5ff'))
+    painter.drawRoundedRect(10, 10, 28, 44, 8, 8)
+    painter.setBrush(QColor('#ff4fd8'))
+    painter.drawRoundedRect(26, 18, 28, 36, 8, 8)
     painter.setPen(QColor('white'))
-    painter.setFont(QFont('Segoe UI', 24, QFont.Weight.Bold))
-    painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, 'M')
+    painter.setFont(QFont('Segoe UI', 22, QFont.Weight.Bold))
+    painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, 'S')
     painter.end()
     return QIcon(pixmap)
 
@@ -201,54 +210,15 @@ class Settings(QWidget):
         self.preferences = QSettings(str(settings_path or user_settings_path()),
                                      QSettings.Format.IniFormat)
         self.image_store = ImageStore(Path(self.preferences.fileName()).parent)
-        self.setWindowTitle('ScreenCue — Settings')
+        self.setObjectName('SettingsRoot')
+        self.setWindowTitle('ScreenCue - Settings')
         self.setWindowIcon(app_icon())
-        self.resize(650, min(820, app.primaryScreen().availableGeometry().height() - 60))
+        apply_settings_theme(self)
+        self.resize(980, min(760, app.primaryScreen().availableGeometry().height() - 40))
         self.timeline = Timeline()
         self.overlays = [Overlay('IntroVRt Lounge', 'tiny.cc/introVRt'),
                          Overlay('UP NEXT', '')]
-        outer = QVBoxLayout(self)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        scroll.setWidget(content)
-        outer.addWidget(scroll)
-        layout.addWidget(QLabel('ScreenCue\nBranding, placement, and timers'))
-        layout.addWidget(QLabel('Overlays appear on the primary display and let clicks pass through.'))
-        form = QFormLayout()
-        saved_url = str(self.preferences.value('content/url', 'tiny.cc/introVRt'))
-        if saved_url == 'example.com':
-            saved_url = 'tiny.cc/introVRt'
-        self.url_input = QLineEdit(saved_url)
-        self.movie_input = QLineEdit(str(self.preferences.value('content/movie', '')))
-        self.heading_input = QLineEdit(str(self.preferences.value('content/heading','UP NEXT')))
-        self.url_input.setPlaceholderText('Your URL')
-        self.movie_input.setPlaceholderText('Blank skips scheduled announcements')
-        self.heading_input.setPlaceholderText('UP NEXT')
-        form.addRow('Logo URL', self.url_input)
-        form.addRow('Announcement heading', self.heading_input)
-        form.addRow('Movie title / announcement', self.movie_input)
-        layout.addLayout(form)
-        self.up_next_color_button = QPushButton()
-        self.up_next_color_button.setAccessibleName('Announcement heading accent color')
-        self.up_next_color_button.clicked.connect(self.pick_up_next_color)
-        layout.addWidget(self.up_next_color_button)
-        saved_color = QColor(str(self.preferences.value('appearance/up_next_color', '#65e5ff')))
-        self.set_up_next_color(saved_color if saved_color.isValid() else QColor('#65e5ff'))
-        self.url_input.textChanged.connect(self.update_content)
-        self.movie_input.textChanged.connect(self.update_content)
-        self.heading_input.textChanged.connect(self.update_content)
-        self.update_content()
-        self.enable_up_next = QCheckBox('Enable announcements (UP NEXT / custom heading)')
-        self.enable_up_next.setChecked(str(self.preferences.value('schedule/up_next_enabled', 'true')).lower() in ('true','1'))
-        self.timeline.set_up_next_enabled(self.enable_up_next.isChecked())
-        self.enable_up_next.toggled.connect(self.change_up_next_enabled)
-        layout.addWidget(self.enable_up_next)
-        self.test_both_button = QPushButton('Test both overlays')
-        self.test_both_button.setToolTip('Animated logo, 3-second hold, exit; 1-second gap; animated announcement, 3-second hold, exit. Timers are unchanged.')
-        self.test_both_button.clicked.connect(self.test_both)
-        layout.addWidget(self.test_both_button)
+
         self.interval_inputs = []
         self.duration_inputs = []
         self.countdowns = []
@@ -266,165 +236,130 @@ class Settings(QWidget):
         self.image_thumbnails = []
         self.image_labels = []
         self.image_choices = []
-        for index, overlay in enumerate(self.overlays):
-            name = ('Logo + URL', 'Announcement + message + logo')[index]
-            image_row = QHBoxLayout()
-            thumbnail = QLabel()
-            thumbnail.setFixedSize(86,64)
-            thumbnail.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            thumbnail.setAccessibleName(f'Overlay {index+1} image thumbnail')
-            image_row.addWidget(thumbnail)
-            image_info = QVBoxLayout()
-            image_label = QLabel()
-            image_info.addWidget(image_label)
-            image_buttons = QHBoxLayout()
-            choose = QPushButton('Choose image')
-            choose.setToolTip('PNG, JPEG, or WebP. Artwork is copied locally and kept unchanged; transparency is preserved where present.')
-            restore = QPushButton('Restore default')
-            share = QPushButton('Use for both overlays')
-            share.setToolTip('Apply this artwork to both overlays; keep their sizes, positions, and opacity controls independent.')
-            choose.clicked.connect(lambda checked=False,i=index: self.choose_image(i))
-            restore.clicked.connect(lambda checked=False,i=index: self.set_image_choice(i,''))
-            share.clicked.connect(lambda checked=False,i=index: self.use_image_for_both(i))
-            for control in (choose,restore,share):image_buttons.addWidget(control)
-            image_info.addLayout(image_buttons)
-            image_row.addLayout(image_info)
-            layout.addLayout(image_row)
-            self.image_thumbnails.append(thumbnail)
-            self.image_labels.append(image_label)
-            self.image_choices.append(str(self.preferences.value(f'overlay{index+1}/image','')))
-            self.load_overlay_image(index)
-            controls = QHBoxLayout()
-            interval = QSpinBox()
-            interval.setRange(1, 1440)
-            interval.setSuffix(' min')
-            interval.setValue((15, 45)[index])
-            interval.setAccessibleName(f'{name} interval in minutes')
-            duration = QSpinBox()
-            duration.setRange(1, 600)
-            duration.setSuffix(' sec')
-            duration.setValue((15, 20)[index])
-            duration.setAccessibleName(f'{name} display duration in seconds')
-            controls.addWidget(QLabel(f'{name}: every'))
-            controls.addWidget(interval)
-            controls.addWidget(QLabel('show for'))
-            controls.addWidget(duration)
-            layout.addLayout(controls)
-            interval.valueChanged.connect(lambda value, i=index: self.change_interval(i, value))
-            duration.valueChanged.connect(lambda value, i=index: self.change_duration(i, value))
-            self.interval_inputs.append(interval)
-            self.duration_inputs.append(duration)
+        self.placement_previews = []
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        self.nav = QListWidget()
+        self.nav.setObjectName('SettingsNav')
+        self.nav.setFixedWidth(168)
+        for label in ('Tonight', 'Logo', 'Announcement', 'About'):
+            QListWidgetItem(label, self.nav)
+        self.nav.setCurrentRow(0)
+        root.addWidget(self.nav)
+
+        right = QVBoxLayout()
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(0)
+        root.addLayout(right, stretch=1)
+
+        self.status_strip = QFrame()
+        self.status_strip.setObjectName('StatusStrip')
+        strip = QHBoxLayout(self.status_strip)
+        strip.setContentsMargins(16, 10, 16, 10)
+        for index in range(2):
             countdown = QLabel()
+            countdown.setObjectName('StatusCountdown')
             self.countdowns.append(countdown)
-            layout.addWidget(countdown)
-            button = QPushButton(f'Preview {name}')
-            self.preview_buttons.append(button)
-            button.clicked.connect(lambda checked=False, i=index: self.preview(i))
-            layout.addWidget(button)
-            label = QLabel()
-            slider = QSlider(Qt.Orientation.Horizontal)
-            slider.setRange(0, 100)
-            slider.setAccessibleName(f'Overlay {index + 1} opacity')
-            slider.setToolTip('0% invisible — 100% fully opaque')
-            label.setBuddy(slider)
-            row = QHBoxLayout()
-            row.addWidget(label)
-            row.addWidget(slider)
-            layout.addLayout(row)
-            self.opacity_sliders.append(slider)
-            self.opacity_labels.append(label)
-            slider.valueChanged.connect(lambda value, i=index: self.change_opacity(i, value))
-            try:
-                value = int(self.preferences.value(f'overlay{index + 1}/opacity', 100))
-            except (TypeError, ValueError):
-                value = 100
-            slider.setValue(max(0, min(100, value)))
-            self.change_opacity(index, slider.value())
-            position = QHBoxLayout()
-            anchor = QComboBox()
-            anchor.addItems(['Top left', 'Top right', 'Bottom left', 'Bottom right'])
-            anchor.setAccessibleName(f'{name} corner anchor')
-            anchor.setCurrentText(str(self.preferences.value(f'overlay{index + 1}/anchor', overlay.anchor)).capitalize())
-            horizontal = QSpinBox()
-            vertical = QSpinBox()
-            for control, axis in ((horizontal, 'horizontal'), (vertical, 'vertical')):
-                control.setRange(0, 16000)
-                control.setSuffix(' px')
-                control.setAccessibleName(f'{name} {axis} distance from corner')
-                control.setValue(self.read_int(f'overlay{index + 1}/{axis}', 6, 0, 16000))
-                control.setToolTip('Distance from the selected screen edge; limited to keep the overlay on screen.')
-            position.addWidget(QLabel('Corner'))
-            position.addWidget(anchor)
-            position.addWidget(QLabel('Horizontal'))
-            position.addWidget(horizontal)
-            position.addWidget(QLabel('Vertical'))
-            position.addWidget(vertical)
-            layout.addLayout(position)
-            size_row = QHBoxLayout()
-            size_label = QLabel()
-            size_slider = QSlider(Qt.Orientation.Horizontal)
-            size_slider.setRange(60, 1000)
-            size_slider.setAccessibleName(f'{name} overall size')
-            size_slider.setToolTip('Sets the main logo/title width. Enlarged URLs can extend beyond this width without shrinking the logo.')
-            size_slider.setValue(self.read_int(f'overlay{index + 1}/width', (220, 240)[index], 60, 1000))
-            size_row.addWidget(size_label)
-            size_row.addWidget(size_slider)
-            layout.addLayout(size_row)
-            self.anchor_inputs.append(anchor)
-            self.horizontal_inputs.append(horizontal)
-            self.vertical_inputs.append(vertical)
-            self.size_sliders.append(size_slider)
-            self.size_labels.append(size_label)
-            anchor.currentTextChanged.connect(lambda value, i=index: self.change_placement(i))
-            horizontal.valueChanged.connect(lambda value, i=index: self.change_placement(i))
-            vertical.valueChanged.connect(lambda value, i=index: self.change_placement(i))
-            size_slider.valueChanged.connect(lambda value, i=index: self.change_placement(i))
-            self.change_placement(index)
-            url_row = QHBoxLayout()
-            url_label = QLabel()
-            url_slider = QSlider(Qt.Orientation.Horizontal)
-            url_slider.setRange(40, 300)
-            url_slider.setAccessibleName(f'Overlay {index + 1} URL size')
-            url_slider.setValue(self.read_int(f'overlay{index + 1}/url_size', 100, 40, 300))
-            url_slider.setToolTip('Scale only the URL and Discord icon; the logo and title sizes stay unchanged.')
-            url_row.addWidget(url_label)
-            url_row.addWidget(url_slider)
-            layout.addLayout(url_row)
-            self.url_size_sliders.append(url_slider)
-            self.url_size_labels.append(url_label)
-            url_slider.valueChanged.connect(lambda value, i=index: self.change_url_size(i, value))
-            self.change_url_size(index, url_slider.value())
-            animation_row = QHBoxLayout()
-            animation_row.addWidget(QLabel(f'Overlay {index + 1} animation style'))
-            animation = QComboBox()
-            animation.addItems(STYLES)
-            saved_style = str(self.preferences.value(f'overlay{index+1}/animation', 'Slide + fade'))
-            animation.setCurrentText(saved_style if saved_style in STYLES else 'Slide + fade')
-            overlay.animation_style = animation.currentText()
-            animation.setAccessibleName(f'Overlay {index + 1} animation style')
-            animation.currentTextChanged.connect(lambda value,i=index: self.change_animation(i,value))
-            self.animation_inputs.append(animation)
-            animation_row.addWidget(animation)
-            layout.addLayout(animation_row)
-        timer_controls = QHBoxLayout()
+            strip.addWidget(countdown, stretch=1)
+        hide = QPushButton('Hide All')
+        hide.clicked.connect(self.hide_overlays)
+        strip.addWidget(hide)
+        right.addWidget(self.status_strip)
+
+        self.pages = QStackedWidget()
+        right.addWidget(self.pages, stretch=1)
+        self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
+
+        self.tonight_page = QWidget()
+        tonight = QVBoxLayout(self.tonight_page)
+        tonight.setContentsMargins(24, 20, 24, 20)
+        tonight.setSpacing(12)
+        title = QLabel('Tonight')
+        title.setObjectName('SectionTitle')
+        tonight.addWidget(title)
+        muted = QLabel('Overlays appear on the primary display and let clicks pass through. Closing this window keeps ScreenCue in the tray.')
+        muted.setObjectName('Muted')
+        muted.setWordWrap(True)
+        tonight.addWidget(muted)
+
+        form = QFormLayout()
+        saved_url = str(self.preferences.value('content/url', 'tiny.cc/introVRt'))
+        if saved_url == 'example.com':
+            saved_url = 'tiny.cc/introVRt'
+        self.url_input = QLineEdit(saved_url)
+        self.movie_input = QLineEdit(str(self.preferences.value('content/movie', '')))
+        self.heading_input = QLineEdit(str(self.preferences.value('content/heading', 'UP NEXT')))
+        self.url_input.setPlaceholderText('Your URL')
+        self.movie_input.setPlaceholderText('Blank skips scheduled announcements')
+        self.heading_input.setPlaceholderText('UP NEXT')
+        form.addRow('Logo URL', self.url_input)
+        form.addRow('Announcement heading', self.heading_input)
+        form.addRow('Movie title / announcement', self.movie_input)
+        tonight.addLayout(form)
+
+        self.up_next_color_button = QPushButton()
+        self.up_next_color_button.setAccessibleName('Announcement heading accent color')
+        self.up_next_color_button.clicked.connect(self.pick_up_next_color)
+        tonight.addWidget(self.up_next_color_button)
+        saved_color = QColor(str(self.preferences.value('appearance/up_next_color', '#65e5ff')))
+        self.set_up_next_color(saved_color if saved_color.isValid() else QColor('#65e5ff'))
+
+        self.enable_up_next = QCheckBox('Enable announcements (UP NEXT / custom heading)')
+        self.enable_up_next.setChecked(str(self.preferences.value('schedule/up_next_enabled', 'true')).lower() in ('true', '1'))
+        self.timeline.set_up_next_enabled(self.enable_up_next.isChecked())
+        self.enable_up_next.toggled.connect(self.change_up_next_enabled)
+        tonight.addWidget(self.enable_up_next)
+
+        self.test_both_button = QPushButton('Test both overlays')
+        self.test_both_button.setObjectName('PrimaryButton')
+        self.test_both_button.setToolTip('Animated logo, 3-second hold, exit; 1-second gap; animated announcement, 3-second hold, exit. Timers are unchanged.')
+        self.test_both_button.clicked.connect(self.test_both)
+        tonight.addWidget(self.test_both_button)
+
+        transport = QHBoxLayout()
         self.start_button = QPushButton('Start')
+        self.start_button.setObjectName('PrimaryButton')
         self.pause_button = QPushButton('Pause')
         self.reset_button = QPushButton('Reset')
         self.start_button.clicked.connect(self.start_timers)
         self.pause_button.clicked.connect(self.pause_timers)
         self.reset_button.clicked.connect(self.reset_timers)
         for button in (self.start_button, self.pause_button, self.reset_button):
-            timer_controls.addWidget(button)
-        layout.addLayout(timer_controls)
-        layout.addWidget(QLabel('First appearance follows a full interval. Reset stops and restarts countdowns.'))
-        hide = QPushButton('Hide All')
-        hide.clicked.connect(self.hide_overlays)
-        layout.addWidget(hide)
-        self.status = QLabel('Closing settings keeps the app in the tray. Use Quit to exit.')
-        layout.addWidget(self.status)
-        quit_button = QPushButton('Quit')
-        quit_button.clicked.connect(app.quit)
-        layout.addWidget(quit_button)
+            transport.addWidget(button)
+        tonight.addLayout(transport)
+        tip = QLabel('First appearance follows a full interval. Reset stops and restarts countdowns. Quit from the tray.')
+        tip.setObjectName('Muted')
+        tip.setWordWrap(True)
+        tonight.addWidget(tip)
+        self.status = tip
+        tonight.addStretch(1)
+        self.pages.addWidget(self.tonight_page)
+
+        self.url_input.textChanged.connect(self.update_content)
+        self.movie_input.textChanged.connect(self.update_content)
+        self.heading_input.textChanged.connect(self.update_content)
+
+        for index, overlay in enumerate(self.overlays):
+            page = self._build_overlay_page(index, overlay)
+            self.pages.addWidget(page)
+
+        about_host = QWidget()
+        about_layout = QVBoxLayout(about_host)
+        about_layout.setContentsMargins(0, 0, 0, 0)
+        embedded = AboutDialog(about_host, embedded=True)
+        embedded.setWindowFlags(Qt.WindowType.Widget)
+        about_layout.addWidget(embedded)
+        self.pages.addWidget(about_host)
+
+        self.update_content()
+        for index in range(2):
+            self.load_overlay_image(index)
+            self.change_placement(index)
+            self.refresh_placement_preview(index)
+
         # Custom pixmap icon (not live SystemIcons) - Windows blanks SystemIcons when assigned raw.
         self.tray = QSystemTrayIcon(app_icon(), self)
         self.tray.setToolTip('ScreenCue')
@@ -450,9 +385,204 @@ class Settings(QWidget):
         self.refresh_timer_labels()
         app.primaryScreen().geometryChanged.connect(self.reposition_overlays)
 
+    def _build_overlay_page(self, index, overlay):
+        name = ('Logo + URL', 'Announcement')[index]
+        page = QWidget()
+        outer = QHBoxLayout(page)
+        outer.setContentsMargins(16, 16, 16, 16)
+        outer.setSpacing(16)
+
+        preview = PlacementPreview()
+        self.placement_previews.append(preview)
+        outer.addWidget(preview, stretch=3)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        controls_host = QWidget()
+        layout = QVBoxLayout(controls_host)
+        layout.setSpacing(10)
+        scroll.setWidget(controls_host)
+        outer.addWidget(scroll, stretch=2)
+
+        heading = QLabel(name)
+        heading.setObjectName('SectionTitle')
+        layout.addWidget(heading)
+
+        image_row = QHBoxLayout()
+        thumbnail = QLabel()
+        thumbnail.setFixedSize(86, 64)
+        thumbnail.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        thumbnail.setAccessibleName(f'Overlay {index + 1} image thumbnail')
+        image_row.addWidget(thumbnail)
+        image_info = QVBoxLayout()
+        image_label = QLabel()
+        image_label.setObjectName('Muted')
+        image_label.setWordWrap(True)
+        image_info.addWidget(image_label)
+        image_buttons = QHBoxLayout()
+        choose = QPushButton('Choose image')
+        choose.setToolTip('PNG, JPEG, or WebP. Artwork is copied locally and kept unchanged; transparency is preserved where present.')
+        restore = QPushButton('Restore default')
+        choose.clicked.connect(lambda checked=False, i=index: self.choose_image(i))
+        restore.clicked.connect(lambda checked=False, i=index: self.set_image_choice(i, ''))
+        image_buttons.addWidget(choose)
+        image_buttons.addWidget(restore)
+        if index == 0:
+            share = QPushButton('Use for both overlays')
+            share.setToolTip('Apply this artwork to both overlays; keep sizes, positions, and opacity independent.')
+            share.clicked.connect(lambda checked=False, i=index: self.use_image_for_both(i))
+            image_buttons.addWidget(share)
+        image_info.addLayout(image_buttons)
+        image_row.addLayout(image_info)
+        layout.addLayout(image_row)
+        self.image_thumbnails.append(thumbnail)
+        self.image_labels.append(image_label)
+        self.image_choices.append(str(self.preferences.value(f'overlay{index + 1}/image', '')))
+
+        timing = QHBoxLayout()
+        interval = QSpinBox()
+        interval.setRange(1, 1440)
+        interval.setSuffix(' min')
+        interval.setValue((15, 45)[index])
+        interval.setAccessibleName(f'{name} interval in minutes')
+        duration = QSpinBox()
+        duration.setRange(1, 600)
+        duration.setSuffix(' sec')
+        duration.setValue((15, 20)[index])
+        duration.setAccessibleName(f'{name} display duration in seconds')
+        timing.addWidget(QLabel('Every'))
+        timing.addWidget(interval)
+        timing.addWidget(QLabel('show for'))
+        timing.addWidget(duration)
+        layout.addLayout(timing)
+        interval.valueChanged.connect(lambda value, i=index: self.change_interval(i, value))
+        duration.valueChanged.connect(lambda value, i=index: self.change_duration(i, value))
+        self.interval_inputs.append(interval)
+        self.duration_inputs.append(duration)
+
+        button = QPushButton(f'Preview {name}')
+        self.preview_buttons.append(button)
+        button.clicked.connect(lambda checked=False, i=index: self.preview(i))
+        layout.addWidget(button)
+
+        label = QLabel()
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(0, 100)
+        slider.setAccessibleName(f'Overlay {index + 1} opacity')
+        slider.setToolTip('0% invisible - 100% fully opaque')
+        label.setBuddy(slider)
+        row = QHBoxLayout()
+        row.addWidget(label)
+        row.addWidget(slider)
+        layout.addLayout(row)
+        self.opacity_sliders.append(slider)
+        self.opacity_labels.append(label)
+        slider.valueChanged.connect(lambda value, i=index: self.change_opacity(i, value))
+        try:
+            value = int(self.preferences.value(f'overlay{index + 1}/opacity', 100))
+        except (TypeError, ValueError):
+            value = 100
+        slider.setValue(max(0, min(100, value)))
+        self.change_opacity(index, slider.value())
+
+        position = QHBoxLayout()
+        anchor = QComboBox()
+        anchor.addItems(['Top left', 'Top right', 'Bottom left', 'Bottom right'])
+        anchor.setAccessibleName(f'{name} corner anchor')
+        saved_anchor = str(self.preferences.value(f'overlay{index + 1}/anchor', overlay.anchor))
+        anchor.setCurrentText(saved_anchor.replace('_', ' ').title() if '_' in saved_anchor else saved_anchor.capitalize())
+        # Preferences store "bottom left"; capitalize() only hits first word - normalize.
+        for i in range(anchor.count()):
+            if anchor.itemText(i).lower() == overlay.anchor or anchor.itemText(i).lower() == saved_anchor.lower():
+                anchor.setCurrentIndex(i)
+                break
+        horizontal = QSpinBox()
+        vertical = QSpinBox()
+        for control, axis in ((horizontal, 'horizontal'), (vertical, 'vertical')):
+            control.setRange(0, 16000)
+            control.setSuffix(' px')
+            control.setAccessibleName(f'{name} {axis} distance from corner')
+            control.setValue(self.read_int(f'overlay{index + 1}/{axis}', 6, 0, 16000))
+            control.setToolTip('Distance from the selected screen edge; limited to keep the overlay on screen.')
+        position.addWidget(QLabel('Corner'))
+        position.addWidget(anchor)
+        position.addWidget(QLabel('H'))
+        position.addWidget(horizontal)
+        position.addWidget(QLabel('V'))
+        position.addWidget(vertical)
+        layout.addLayout(position)
+
+        size_row = QHBoxLayout()
+        size_label = QLabel()
+        size_slider = QSlider(Qt.Orientation.Horizontal)
+        size_slider.setRange(60, 1000)
+        size_slider.setAccessibleName(f'{name} overall size')
+        size_slider.setToolTip('Sets the main logo/title width. Enlarged URLs can extend beyond this width without shrinking the logo.')
+        size_slider.setValue(self.read_int(f'overlay{index + 1}/width', (220, 240)[index], 60, 1000))
+        size_row.addWidget(size_label)
+        size_row.addWidget(size_slider)
+        layout.addLayout(size_row)
+        self.anchor_inputs.append(anchor)
+        self.horizontal_inputs.append(horizontal)
+        self.vertical_inputs.append(vertical)
+        self.size_sliders.append(size_slider)
+        self.size_labels.append(size_label)
+        anchor.currentTextChanged.connect(lambda value, i=index: self.change_placement(i))
+        horizontal.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+        vertical.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+        size_slider.valueChanged.connect(lambda value, i=index: self.change_placement(i))
+
+        url_row = QHBoxLayout()
+        url_label = QLabel()
+        url_slider = QSlider(Qt.Orientation.Horizontal)
+        url_slider.setRange(40, 300)
+        url_slider.setAccessibleName(f'Overlay {index + 1} URL size')
+        url_slider.setValue(self.read_int(f'overlay{index + 1}/url_size', 100, 40, 300))
+        url_slider.setToolTip('Scale only the URL and Discord icon; the logo and title sizes stay unchanged.')
+        url_row.addWidget(url_label)
+        url_row.addWidget(url_slider)
+        layout.addLayout(url_row)
+        self.url_size_sliders.append(url_slider)
+        self.url_size_labels.append(url_label)
+        url_slider.valueChanged.connect(lambda value, i=index: self.change_url_size(i, value))
+        self.change_url_size(index, url_slider.value())
+
+        animation_row = QHBoxLayout()
+        animation_row.addWidget(QLabel('Animation'))
+        animation = QComboBox()
+        animation.addItems(STYLES)
+        saved_style = str(self.preferences.value(f'overlay{index + 1}/animation', 'Slide + fade'))
+        animation.setCurrentText(saved_style if saved_style in STYLES else 'Slide + fade')
+        overlay.animation_style = animation.currentText()
+        animation.setAccessibleName(f'Overlay {index + 1} animation style')
+        animation.currentTextChanged.connect(lambda value, i=index: self.change_animation(i, value))
+        self.animation_inputs.append(animation)
+        animation_row.addWidget(animation)
+        layout.addLayout(animation_row)
+        layout.addStretch(1)
+        return page
+
+    def refresh_placement_preview(self, index):
+        if index >= len(self.placement_previews):
+            return
+        overlay = self.overlays[index]
+        image = getattr(overlay, 'rendered', None) or getattr(overlay, 'composition', None)
+        if image is None:
+            return
+        self.placement_previews[index].set_overlay_image(
+            image,
+            overlay.anchor,
+            overlay.horizontal,
+            overlay.vertical,
+            overlay.selected_opacity,
+        )
+
     def reposition_overlays(self, *args):
         for overlay in self.overlays:
             overlay.rebuild_content()
+        for index in range(len(self.overlays)):
+            self.refresh_placement_preview(index)
 
     def read_int(self, key, default, low, high):
         try:
@@ -474,6 +604,7 @@ class Settings(QWidget):
         overlay.rebuild_content()
         self.image_labels[index].setText(warning or f'Overlay {index+1}: '+('Custom image' if overlay.custom_logo else 'IntroVRt Lounge default'))
         self.image_thumbnails[index].setPixmap(QPixmap.fromImage(overlay.logo).scaled(86,64,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
+        self.refresh_placement_preview(index)
 
     def set_image_choice(self,index,choice):
         self.image_choices[index] = choice
@@ -523,6 +654,7 @@ class Settings(QWidget):
         self.preferences.sync()
         if self.preferences.status() != QSettings.Status.NoError:
             self.size_labels[index].setText(f'Overlay {index + 1} width: {overlay.width_pixels} px (save failed)')
+        self.refresh_placement_preview(index)
 
     def set_up_next_color(self, color):
         color = QColor(color)
@@ -552,6 +684,7 @@ class Settings(QWidget):
         self.preferences.sync()
         if self.preferences.status() != QSettings.Status.NoError:
             self.url_size_labels[index].setText(f'Overlay {index + 1} URL size: {value}% (save failed)')
+        self.refresh_placement_preview(index)
 
     def change_opacity(self, index, value):
         self.overlays[index].set_selected_opacity(value)
@@ -560,6 +693,7 @@ class Settings(QWidget):
         self.preferences.sync()
         if self.preferences.status() != QSettings.Status.NoError:
             self.opacity_labels[index].setText(f'Overlay {index + 1} opacity: {value}% (save failed)')
+        self.refresh_placement_preview(index)
 
     def update_content(self):
         self.overlays[0].subtitle = self.url_input.text()
@@ -573,6 +707,8 @@ class Settings(QWidget):
         self.preferences.setValue('content/movie', self.movie_input.text())
         self.preferences.setValue('content/heading', self.heading_input.text())
         self.preferences.sync()
+        for index in range(len(self.overlays)):
+            self.refresh_placement_preview(index)
 
     def change_animation(self, index, value):
         self.overlays[index].animation_style = value
