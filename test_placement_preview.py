@@ -15,14 +15,16 @@ class PlacementPreviewTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_screen_rect_is_inset_cinema_plane(self):
+    def test_screen_rect_is_calibrated_film_plane(self):
         stage = QRect(0, 0, 800, 450)
         screen = pp.screen_rect_for_stage(stage)
-        self.assertGreater(screen.left(), stage.left())
-        self.assertGreater(screen.top(), stage.top())
-        self.assertLess(screen.right(), stage.right())
-        self.assertLess(screen.bottom(), int(stage.height() * 0.55))
-        self.assertGreater(screen.width() / screen.height(), 1.4)
+        self.assertGreater(screen.left() / stage.width(), 0.20)
+        self.assertLess(screen.left() / stage.width(), 0.35)
+        self.assertGreater(screen.top() / stage.height(), 0.10)
+        self.assertLess(screen.top() / stage.height(), 0.25)
+        self.assertLess(screen.width() / stage.width(), 0.55)
+        self.assertGreater(screen.width() / screen.height(), 1.1)
+        self.assertLess(screen.bottom(), int(stage.height() * 0.62))
 
     def test_overlay_anchor_bottom_left_on_screen(self):
         screen = QRect(100, 40, 500, 200)
@@ -31,27 +33,31 @@ class PlacementPreviewTests(unittest.TestCase):
         self.assertEqual(pos.x(), 110)
         self.assertEqual(pos.y(), 172)
 
-    def test_refresh_draws_non_null_stage_with_plate(self):
+    def test_refresh_keeps_overlay_inside_film_plane(self):
         widget = pp.PlacementPreview()
-        widget.resize(640, 400)
-        image = QImage(80, 40, QImage.Format.Format_ARGB32)
+        widget.resize(720, 520)
+        QApplication.processEvents()
+        image = QImage(220, 90, QImage.Format.Format_ARGB32)
         image.fill(QColor("#65e5ff"))
         widget.set_overlay_image(image, "bottom left", 6, 6, 1.0)
         pix = widget.canvas.pixmap()
         self.assertFalse(pix.isNull())
-        self.assertGreaterEqual(pix.width(), 280)
-        # Cover-crop remaps SCREEN_NORM from the expanded plate into the visible stage.
-        plate = widget._plate.scaled(
-            QSize(pix.width(), pix.height()),
-            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+
+        fitted = widget._plate.scaled(
+            pix.size(),
+            Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
-        x0 = max(0, (plate.width() - pix.width()) // 2)
-        y0 = max(0, (plate.height() - pix.height()) // 2)
-        screen_on_plate = pp.screen_rect_for_stage(QRect(0, 0, plate.width(), plate.height()))
-        screen = screen_on_plate.translated(-x0, -y0).intersected(pix.rect())
-        sample = pix.toImage().pixelColor(screen.left() + 20, screen.bottom() - 20)
+        ox = max(0, (pix.width() - fitted.width()) // 2)
+        oy = max(0, (pix.height() - fitted.height()) // 2)
+        screen = pp.screen_rect_for_stage(QRect(ox, oy, fitted.width(), fitted.height()))
+
+        sample = pix.toImage().pixelColor(screen.left() + 16, screen.bottom() - 16)
         self.assertGreater(sample.blue() + sample.green(), 40)
+
+        # House wall above the film plane must stay free of cyan branding.
+        outside = pix.toImage().pixelColor(screen.left() + 16, max(2, oy + 6))
+        self.assertLess(outside.blue() + outside.green(), 90)
 
 
 if __name__ == "__main__":

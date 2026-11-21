@@ -10,8 +10,11 @@ from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout
 ASSETS = Path(__file__).with_name("assets")
 CINEMA_PLATE = ASSETS / "cinema-stage-plate.jpg"
 
-# Normalized screen plane inside the theater plate (calibrated to the baked seat/screen shot).
-SCREEN_NORM = (0.175, 0.075, 0.65, 0.365)  # left, top, width, height fractions
+# Calibrated against assets/cinema-stage-plate.jpg (1280x720) - glowing film rectangle.
+SCREEN_NORM = (0.270, 0.155, 0.460, 0.385)  # left, top, width, height of plate
+REFERENCE_SCREEN_WIDTH = 1920.0
+# Real 220px on 1920 is ~11%; boost so the cue is readable on the mini film plane.
+PREVIEW_SIZE_BOOST = 2.6
 
 
 def screen_rect_for_stage(stage: QRect) -> QRect:
@@ -50,7 +53,6 @@ def _load_plate() -> QPixmap:
         pix = QPixmap(str(CINEMA_PLATE))
         if not pix.isNull():
             return pix
-    # Procedural fallback if the plate is missing from a broken package.
     fallback = QPixmap(960, 540)
     painter = QPainter(fallback)
     painter.fillRect(fallback.rect(), QColor("#050608"))
@@ -73,7 +75,7 @@ class PlacementPreview(QFrame):
         self.setMinimumSize(360, 240)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(4, 4, 4, 4)
         self.canvas = QLabel()
         self.canvas.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.canvas.setMinimumSize(320, 200)
@@ -107,75 +109,73 @@ class PlacementPreview(QFrame):
     def refresh(self):
         width = max(320, self.canvas.width() or 480)
         height = max(200, self.canvas.height() or 300)
-        # Cover the canvas with the theater plate, crop centered.
-        plate = self._plate.scaled(
+
+        # Letterbox the plate. Cover-crop shifts SCREEN_NORM off the glowing
+        # rectangle on tall canvases - lineup accuracy beats filling the frame.
+        stage = QPixmap(width, height)
+        stage.fill(QColor("#050608"))
+        fitted = self._plate.scaled(
             QSize(width, height),
-            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+            Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
-        x0 = max(0, (plate.width() - width) // 2)
-        y0 = max(0, (plate.height() - height) // 2)
-        stage = plate.copy(x0, y0, width, height)
+        ox = max(0, (width - fitted.width()) // 2)
+        oy = max(0, (height - fitted.height()) // 2)
 
         painter = QPainter(stage)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawPixmap(ox, oy, fitted)
 
-        # Lock the screen plane to the plate's glowing rectangle even after cover-crop.
-        screen_on_plate = screen_rect_for_stage(QRect(0, 0, plate.width(), plate.height()))
-        screen = screen_on_plate.translated(-x0, -y0).intersected(stage.rect())
-        if screen.isEmpty():
-            screen = screen_rect_for_stage(stage.rect())
+        plate_rect = QRect(ox, oy, fitted.width(), fitted.height())
+        screen = screen_rect_for_stage(plate_rect)
 
-        # Soft screen bloom so the film plane reads as a light source.
-        bloom = QRadialGradient(screen.center(), max(screen.width(), screen.height()) * 0.65)
-        bloom.setColorAt(0.0, QColor(255, 240, 210, 55))
-        bloom.setColorAt(0.45, QColor(120, 160, 200, 28))
+        bloom = QRadialGradient(screen.center(), max(screen.width(), screen.height()) * 0.7)
+        bloom.setColorAt(0.0, QColor(255, 240, 210, 45))
+        bloom.setColorAt(0.5, QColor(120, 160, 200, 20))
         bloom.setColorAt(1.0, QColor(0, 0, 0, 0))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(bloom)
-        painter.drawEllipse(screen.adjusted(-40, -30, 40, 50))
+        painter.drawEllipse(screen.adjusted(-28, -20, 28, 36))
 
-        # Slight dim on the baked hallway so the Lounge overlay pops.
-        painter.fillRect(screen, QColor(8, 10, 14, 70))
+        # Whisper of contrast only - no gray "card" floating over the film.
+        painter.fillRect(screen, QColor(6, 8, 12, 28))
 
-        # Thin luminous bezel around the screen plane.
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QColor(230, 235, 245, 55))
-        painter.drawRect(screen.adjusted(-1, -1, 1, 1))
-        painter.setPen(QColor(20, 24, 30, 160))
-        painter.drawRect(screen.adjusted(-3, -3, 3, 3))
+        painter.setPen(QColor(220, 228, 240, 35))
+        painter.drawRect(screen.adjusted(0, 0, -1, -1))
 
-        if not self._overlay_pixmap.isNull() and screen.width() > 8 and screen.height() > 8:
-            # Fit overlay to a fraction of the screen - mirrors real corner branding scale.
-            max_w = max(48, int(screen.width() * 0.38))
-            max_h = max(32, int(screen.height() * 0.55))
+
+        if not self._overlay_pixmap.isNull() and screen.width() > 8:
+            natural = self._overlay_pixmap.width() / REFERENCE_SCREEN_WIDTH
+            fraction = min(0.42, max(0.16, natural * PREVIEW_SIZE_BOOST))
+            target_w = max(24, int(screen.width() * fraction))
             scaled = self._overlay_pixmap.scaled(
-                QSize(max_w, max_h),
+                QSize(
+                    target_w,
+                    max(16, int(target_w * self._overlay_pixmap.height() / max(1, self._overlay_pixmap.width()))),
+                ),
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
-            # Map real pixel offsets into the mini screen (preview is ~1/3 of a Full HD edge).
-            scale = screen.width() / 1920.0
-            margin_x = max(4, int(self._horizontal * scale))
-            margin_y = max(4, int(self._vertical * scale))
+            scale = screen.width() / REFERENCE_SCREEN_WIDTH
+            margin_x = max(2, int(self._horizontal * scale * PREVIEW_SIZE_BOOST))
+            margin_y = max(2, int(self._vertical * scale * PREVIEW_SIZE_BOOST))
             pos = overlay_top_left(screen, scaled.size(), self._anchor, margin_x, margin_y)
 
-            # Clip hard to the film plane - never paint branding onto the seats.
             painter.setClipRect(screen)
-            painter.setOpacity(0.35 * self._opacity)
-            painter.drawPixmap(pos + QPoint(2, 2), scaled)
+            painter.setOpacity(0.3 * self._opacity)
+            painter.drawPixmap(pos + QPoint(1, 1), scaled)
             painter.setOpacity(self._opacity)
             painter.drawPixmap(pos, scaled)
             painter.setOpacity(1.0)
             painter.setClipping(False)
 
-        # Vignette - keep eyes on the house screen.
-        vignette = QRadialGradient(stage.rect().center(), max(width, height) * 0.72)
-        vignette.setColorAt(0.55, QColor(0, 0, 0, 0))
-        vignette.setColorAt(1.0, QColor(0, 0, 0, 110))
+        vignette = QRadialGradient(stage.rect().center(), max(width, height) * 0.75)
+        vignette.setColorAt(0.6, QColor(0, 0, 0, 0))
+        vignette.setColorAt(1.0, QColor(0, 0, 0, 90))
         path = QPainterPath()
-        path.addRect(float(stage.rect().x()), float(stage.rect().y()), float(stage.rect().width()), float(stage.rect().height()))
+        path.addRect(0.0, 0.0, float(width), float(height))
         painter.fillPath(path, vignette)
 
         painter.end()
