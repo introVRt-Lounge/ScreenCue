@@ -14,6 +14,12 @@ No authentication. Default bind: `127.0.0.1:8765` (Config page can change host/p
 
 Returns the current Tonight lineup (`movies`, `announce_before_end_minutes`, `heading`).
 
+### `POST /v1/plex/webhook`
+
+Optional Plex Pass webhook target. Accepts JSON or Plex multipart (`payload` part). When Tonight has **Start house clock when Plex movie plays** enabled and the event is `media.play` / `playback.started` for a movie, ScreenCue Starts the house clock (only if currently stopped).
+
+Point Plex Account → Webhooks at `http://<host-reachable-from-PMS>:PORT/v1/plex/webhook`. Use API host `0.0.0.0` (or a Tailscale/LAN address) on ScreenCue - `127.0.0.1` is invisible to the Plex machine.
+
 ### `PUT /v1/lineup`
 
 Replace the lineup. Example:
