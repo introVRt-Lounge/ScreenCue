@@ -1,63 +1,44 @@
 # ScreenCue
 
-[![CI](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml/badge.svg)](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml)
-
-Unobtrusive Windows overlay for introVRt Lounge movie nights (Bigscreen / Plex nights). Logo + Discord URL on a timer; optional **UP NEXT** announcements. Click-through, always-on-top, tray settings.
-
-Brought to you by the **[introVRt Lounge](https://vrchat.com/home/group/grp_481c4787-5fca-44b2-b6e4-d2d8c585f125)** - movies, games, and quiet company for fellow introverts. Discord: **[tiny.cc/introvrt](https://tiny.cc/introvrt)**. Website: [introvrtlounge.com](https://www.introvrtlounge.com/).
-
-**Status:** private pre-1.0. Intended to become **public** when we call **1.0**.  
-**Identity lane:** **Ariabel / introVRt Lounge** - not Michele-exe / Hangul. Keep those worlds separate.
+Windows overlays for VR movie nights: a quiet logo + Lounge URL, and an UP NEXT / announcement card. Built for introVRt Lounge hosts (Teemo and friends). Not a Bigscreen detector - you Start when the house is ready, or optionally let Plex Start for you.
 
 ## Install (end users)
 
-One path only: **Velopack Setup.exe** from the latest [GitHub Release](https://github.com/introVRt-Lounge/ScreenCue/releases).
+Use the **Velopack Setup.exe** from [GitHub Releases](https://github.com/introVRt-Lounge/ScreenCue/releases). That is the only supported install/update path (no ZIP).
 
-1. Download **Setup.exe** (or `ScreenCue-*-Setup.exe`) from the release.
-2. Run it. Tray icon appears; open **Settings** from the tray (double-click also opens / foregrounds settings).
-3. Tray → **Check for updates…** / **What's New…** / **About…** for updates, release notes, and Lounge links.
+Settings live under `%LOCALAPPDATA%\ScreenCue`. Closing Settings leaves ScreenCue in the system tray; quit from the tray menu.
 
-In-app updates use the same Velopack channel. Releases are **tag-gated** (`v*`). There is no portable ZIP install path.
+## First night (operators)
 
-Maintainer pack (Windows):
+1. Install Setup.exe and open Settings from the tray.
+2. **Tonight** - set House URL, build a lineup, tweak announcement timing, hit **Start**.
+3. **Logo** / **Announcement** - artwork, timers, corners, placement mode; preview on the left.
+4. Optional: TMDB search, Plex library / now-playing / Start-from-Plex - see docs below.
 
-```powershell
-.\scripts\build-velopack.ps1 -Version 0.3.1
-.\scripts\install-local.ps1
-```
-
-## Quick start (dev)
-
-```bat
-cd ScreenCue
-py -3 -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-copy settings.example.ini settings.ini
-Launch.cmd
-```
-
-Use `py -3` (not the Microsoft Store `python` alias). Full UI / packaging checks are Windows-local; CI covers compile, unit tests, and security gates.
+Full walkthrough: [docs/OPERATOR.md](docs/OPERATOR.md).
 
 ## Docs
 
-- [docs/TMDB.md](docs/TMDB.md) - optional TMDB API key + Tonight search
-- [docs/PLEX.md](docs/PLEX.md) - optional Plex library / now-playing / Start-from-Plex + webhook
-- [docs/LINEUP_API.md](docs/LINEUP_API.md) - local lineup HTTP API (OpenACP) + Plex webhook path
-- [CONTRIBUTING.md](CONTRIBUTING.md) - how org members build together
-- [AGENTS.md](AGENTS.md) - agent / Codex workflow (issues-first, plan-before-spend)
-- [SECURITY.md](SECURITY.md) - reporting
-- [SUPPORT.md](SUPPORT.md) - where to get help
-- [REPO_SETTINGS.md](REPO_SETTINGS.md) - GitHub knobs + private→public path
-- [CHANGELOG.md](CHANGELOG.md)
+| Doc | For |
+|-----|-----|
+| [docs/README.md](docs/README.md) | Doc index |
+| [docs/OPERATOR.md](docs/OPERATOR.md) | Movie-night Settings map |
+| [docs/TMDB.md](docs/TMDB.md) | Catalogue search key |
+| [docs/PLEX.md](docs/PLEX.md) | Library, sessions, opt-in Start, webhook |
+| [docs/LINEUP_API.md](docs/LINEUP_API.md) | Local HTTP lineup + Plex webhook |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Dev setup, checks, PR habit |
+| [AGENTS.md](AGENTS.md) | Agent / Teemo apply rules |
+| [SUPPORT.md](SUPPORT.md) / [SECURITY.md](SECURITY.md) | Help and disclosure |
 
-## Product notes
+## Maintainers (short)
 
-- Stay simple - do not distract from the film.
-- No Bigscreen playback detection; overlay keeps running through intermissions.
-- Optional integrations: [TMDB](docs/TMDB.md), [Plex](docs/PLEX.md) (Plex is not Bigscreen).
-- Custom images / settings live under `%LOCALAPPDATA%\ScreenCue` at runtime.
-- Font: Oxanium Medium (OFL) under `assets/fonts/oxanium/`.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python app.py
+```
 
-## License
+Local Velopack build + silent apply on Teemo: `scripts/build-velopack.ps1` then `scripts/install-local.ps1` (never leave an interactive Setup dialog).
 
-[MIT](LICENSE). Unofficial community tooling.
+Version and history: [CHANGELOG.md](CHANGELOG.md). License: [LICENSE](LICENSE) (MIT).
