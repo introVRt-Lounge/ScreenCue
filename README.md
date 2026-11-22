@@ -22,7 +22,7 @@ In-app updates use the same Velopack channel. Releases are **tag-gated** (`v*`).
 Maintainer pack (Windows):
 
 ```powershell
-.\scripts\build-velopack.ps1 -Version 0.3.0
+.\scripts\build-velopack.ps1 -Version 0.3.1
 .\scripts\install-local.ps1
 ```
 
@@ -51,7 +51,7 @@ Use `py -3` (not the Microsoft Store `python` alias). Full UI / packaging checks
 
 - Stay simple - do not distract from the film.
 - No Bigscreen playback detection; overlay keeps running through intermissions.
-- Optional Plex (Config): library search + import now-playing into Tonight. Plex is not Bigscreen - ScreenCue never auto-Starts from Plex.
+- Optional Plex (Config): library search + import now-playing; Tonight can opt-in to Start the house clock from a Plex movie play (poll/webhook). Plex is not Bigscreen.
 - Custom images / settings live under `%LOCALAPPDATA%\ScreenCue` at runtime.
 - Font: Oxanium Medium (OFL) under `assets/fonts/oxanium/`.
 

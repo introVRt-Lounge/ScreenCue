@@ -57,6 +57,28 @@ class LineupApiTests(unittest.TestCase):
         self.assertEqual(self.night.movies[0].source, "api")
         self.assertEqual(self.night.announce_before_end_minutes, 8)
 
+    def test_plex_webhook_endpoint(self):
+        seen = []
+
+        def on_hook(payload):
+            seen.append(payload)
+
+        self.server.stop()
+        self.server = LineupApiServer(
+            get_lineup=lambda: self.night,
+            set_lineup=self._set,
+            host="127.0.0.1",
+            port=18766,
+            on_plex_webhook=on_hook,
+        )
+        self.server.start()
+        time.sleep(0.05)
+        payload = {"event": "media.play", "Metadata": {"type": "movie", "title": "Iron Man"}}
+        result = self._json("POST", "/v1/plex/webhook", payload)
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["start"])
+        self.assertEqual(seen[0]["event"], "media.play")
+
 
 if __name__ == "__main__":
     unittest.main()

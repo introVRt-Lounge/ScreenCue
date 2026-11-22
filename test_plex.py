@@ -90,6 +90,31 @@ class PlexTests(unittest.TestCase):
     def test_blank_query_returns_empty(self):
         self.assertEqual(plex.search_movies("http://x", "t", "  "), [])
 
+    def test_webhook_start_and_multipart_parse(self):
+        self.assertTrue(
+            plex.webhook_requests_start(
+                {"event": "media.play", "Metadata": {"type": "movie", "title": "X"}}
+            )
+        )
+        self.assertFalse(
+            plex.webhook_requests_start(
+                {"event": "media.play", "Metadata": {"type": "track", "title": "Y"}}
+            )
+        )
+        self.assertFalse(plex.webhook_requests_start({"event": "media.pause", "Metadata": {"type": "movie"}}))
+
+        boundary = "----Bound"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="payload"\r\n'
+            "Content-Type: application/json\r\n\r\n"
+            '{"event":"media.play","Metadata":{"type":"movie","title":"Iron Man"}}\r\n'
+            f"--{boundary}--\r\n"
+        ).encode("utf-8")
+        parsed = plex.parse_webhook_body(f"multipart/form-data; boundary={boundary}", body)
+        self.assertEqual(parsed["event"], "media.play")
+        self.assertTrue(plex.webhook_requests_start(parsed))
+
 
 if __name__ == "__main__":
     unittest.main()
