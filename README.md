@@ -40,6 +40,9 @@ Use `py -3` (not the Microsoft Store `python` alias). Full UI / packaging checks
 
 ## Docs
 
+- [docs/TMDB.md](docs/TMDB.md) - optional TMDB API key + Tonight search
+- [docs/PLEX.md](docs/PLEX.md) - optional Plex library / now-playing / Start-from-Plex + webhook
+- [docs/LINEUP_API.md](docs/LINEUP_API.md) - local lineup HTTP API (OpenACP) + Plex webhook path
 - [CONTRIBUTING.md](CONTRIBUTING.md) - how org members build together
 - [AGENTS.md](AGENTS.md) - agent / Codex workflow (issues-first, plan-before-spend)
 - [SECURITY.md](SECURITY.md) - reporting
@@ -51,7 +54,7 @@ Use `py -3` (not the Microsoft Store `python` alias). Full UI / packaging checks
 
 - Stay simple - do not distract from the film.
 - No Bigscreen playback detection; overlay keeps running through intermissions.
-- Optional Plex (Config): library search + import now-playing; Tonight can opt-in to Start the house clock from a Plex movie play (poll/webhook). Plex is not Bigscreen.
+- Optional integrations: [TMDB](docs/TMDB.md), [Plex](docs/PLEX.md) (Plex is not Bigscreen).
 - Custom images / settings live under `%LOCALAPPDATA%\ScreenCue` at runtime.
 - Font: Oxanium Medium (OFL) under `assets/fonts/oxanium/`.
 

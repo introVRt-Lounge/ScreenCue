@@ -2,6 +2,8 @@
 
 No authentication. Default bind: `127.0.0.1:8765` (Config page can change host/port).
 
+Operator guides: [TMDB.md](TMDB.md), [PLEX.md](PLEX.md).
+
 ## Endpoints
 
 ### `GET /v1/health`
