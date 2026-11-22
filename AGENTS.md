@@ -43,9 +43,11 @@ If the operator describes substantive work but no issue exists, **create the iss
 ## Product constraints
 
 - Stay visually quiet; do not distract from the movie.
-- No automatic Bigscreen / playback detection.
+- No automatic Bigscreen detection or Bigscreen API sniffing.
+- Opt-in **Plex** Start (session poll and/or webhook) is allowed when the operator enables it on Tonight/Config - that is not Bigscreen coupling. See [docs/PLEX.md](docs/PLEX.md).
 - Preserve approved corner / branding until artwork replacement is approved.
-- User uploads/settings: `%LOCALAPPDATA%\ScreenCue` — do not commit live `settings.ini`.
+- User uploads/settings: `%LOCALAPPDATA%\ScreenCue` - do not commit live `settings.ini`.
+- Operator landing docs: [docs/OPERATOR.md](docs/OPERATOR.md), index [docs/README.md](docs/README.md).
 
 ## Releases
 

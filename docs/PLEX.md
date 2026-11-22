@@ -1,6 +1,6 @@
 # Plex (optional)
 
-Optional house-library integration for **Tonight**. Plex is a **library / session** source. It is **not** Bigscreen: ScreenCue may be shown on a Bigscreen surface, but that does not imply anything about Plex, and Plex does not imply Bigscreen.
+Optional house-library integration for **Tonight**. Plex is a **library / session** source. It is **not** Bigscreen: ScreenCue may be shown on a Bigscreen surface, but that does not imply anything about Plex, and Plex does not imply Bigscreen. First-night flow: [OPERATOR.md](OPERATOR.md).
 
 Leave Config URL/token blank to disable.
 
