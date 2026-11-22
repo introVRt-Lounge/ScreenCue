@@ -1,6 +1,6 @@
 # TMDB (The Movie Database)
 
-Optional catalogue helper for **Tonight** lineup metadata. Leave the Config key blank to ignore it.
+Optional catalogue helper for **Tonight** lineup metadata. Leave the Config key blank to ignore it. First-night flow: [OPERATOR.md](OPERATOR.md).
 
 ## What it does
 

@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Docs index [docs/README.md](docs/README.md) and first-night [docs/OPERATOR.md](docs/OPERATOR.md).
 - Operator docs: [docs/TMDB.md](docs/TMDB.md), [docs/PLEX.md](docs/PLEX.md).
+
+### Changed
+
+- README.md is the product landing (Tonight / Velopack / doc table); README.txt is a stub pointing at markdown.
+- AGENTS / CONTRIBUTING / LINEUP_API / optional-Plex plan notes aligned with opt-in Plex Start and current checks.
 
 ## [0.3.1] - 2026-11-22
 
