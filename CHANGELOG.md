@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- GitHub social preview asset [`.github/social-preview.png`](.github/social-preview.png) (1280×640) + neutral README overlay previews; perfect-github prep/post-public issues.
+- Public-ready SECURITY draft at [docs/SECURITY.public.md](docs/SECURITY.public.md) (swap on flip day).
 - First-run wizard for fresh profiles: house URL + brand graphics (ScreenCue default, introVRt preset, or upload) with live overlay previews.
 - Neutral ScreenCue default mark; [docs/PUBLIC.md](docs/PUBLIC.md) readiness checklist.
 - Docs index [docs/README.md](docs/README.md) and first-night [docs/OPERATOR.md](docs/OPERATOR.md).

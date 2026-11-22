@@ -1,18 +1,20 @@
 # ScreenCue
 
+[![CI](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml/badge.svg)](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml)
+
 Windows overlays for VR movie nights and Bigscreen hosts: a quiet house logo + invite URL, and an UP NEXT / announcement card. Created by [introVRt Lounge](https://www.introvrtlounge.com/); built so **any** host group can use their own brand.
 
 Not a Bigscreen detector - you Start when the house is ready, or optionally let Plex Start for you.
 
 ## Overlays
 
-Logo card (house mark + invite):
+Default ScreenCue mark (cyan / magenta cue + invite placeholder):
 
-![Logo overlay preview](assets/preview-logo-readability-v2.png)
+![Logo overlay preview](assets/preview-logo-screencue.png)
 
 UP NEXT card (heading, title, signature + invite):
 
-![UP NEXT overlay preview](assets/preview-up-next-readability-v2.png)
+![UP NEXT overlay preview](assets/preview-up-next-screencue.png)
 
 ## Install
 
