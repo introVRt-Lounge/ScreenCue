@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 
 from app_update import current_version
 from app_version import APP_NAME
-from branding import wordmark
+from branding import BRAND_PRESET_INTROVRT, brand_mark, screencue_mark
 from lounge_links import (
     DISCORD_INVITE,
     FEEDBACK_ISSUES,
@@ -26,6 +26,10 @@ from lounge_links import (
     REPO,
     VRCHAT_GROUP,
     WEBSITE,
+)
+
+TMDB_ATTRIBUTION = (
+    "This product uses the TMDB API but is not endorsed or certified by TMDB."
 )
 
 
@@ -66,12 +70,12 @@ def _section(title: str) -> QLabel:
 
 
 class AboutDialog(QDialog):
-    def __init__(self, parent=None, *, embedded: bool = False):
+    def __init__(self, parent=None, *, embedded: bool = False, brand_preset: str | None = None):
         super().__init__(parent)
         self.setWindowTitle(f"About - {APP_NAME}")
         self.setModal(not embedded)
         if not embedded:
-            self.resize(520, 520)
+            self.resize(520, 560)
 
         from PySide6.QtWidgets import QFrame
 
@@ -84,9 +88,12 @@ class AboutDialog(QDialog):
         stack.setContentsMargins(24 if embedded else 8, 20 if embedded else 8, 24 if embedded else 8, 8)
 
         try:
+            mark_image = brand_mark(brand_preset) if brand_preset else screencue_mark()
+            if brand_preset == BRAND_PRESET_INTROVRT:
+                mark_image = brand_mark(BRAND_PRESET_INTROVRT)
             mark = QLabel()
             mark.setPixmap(
-                QPixmap.fromImage(wordmark()).scaled(
+                QPixmap.fromImage(mark_image).scaled(
                     220, 90, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
                 )
             )
@@ -103,16 +110,17 @@ class AboutDialog(QDialog):
         stack.addWidget(_plain(f"Version {current_version()}"))
         stack.addWidget(
             _plain(
-                "Unobtrusive Windows overlay for introVRt Lounge movie nights. "
-                "Quiet branding on a timer - stay out of the way of the film."
+                "Unobtrusive Windows overlays for VR movie nights and Bigscreen hosts. "
+                "Quiet branding on a timer - stay out of the way of the film. "
+                "Not affiliated with Bigscreen, Inc."
             )
         )
         stack.addSpacing(8)
         stack.addWidget(_section("Credits"))
         stack.addWidget(
             _plain(
-                "Brought to you by the introVRt Lounge - movies, games, and VR hangouts "
-                "with fellow introverts."
+                "Created by the introVRt Lounge - movies, games, and VR hangouts "
+                "with fellow introverts. Built so any host group can use their own brand."
             )
         )
         stack.addWidget(_link_row("Website", WEBSITE))
@@ -131,6 +139,12 @@ class AboutDialog(QDialog):
         stack.addWidget(_link_row("Pull requests", PULL_REQUESTS))
         stack.addWidget(_link_row("Source repository", REPO))
         stack.addSpacing(8)
+        stack.addWidget(_section("Attribution"))
+        stack.addWidget(_plain(TMDB_ATTRIBUTION))
+        stack.addWidget(
+            _plain("TMDB: https://www.themoviedb.org - optional catalogue search only.")
+        )
+        stack.addSpacing(8)
         stack.addWidget(_plain("MIT License. Unofficial community tooling."))
         stack.addStretch(1)
 
@@ -146,5 +160,6 @@ class AboutDialog(QDialog):
 
 
 def show_about(parent=None) -> None:
-    dialog = AboutDialog(parent)
+    brand = getattr(parent, "brand_preset", None) if parent is not None else None
+    dialog = AboutDialog(parent, brand_preset=brand)
     dialog.exec()

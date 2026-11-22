@@ -8,6 +8,14 @@ from PySide6.QtSvg import QSvgRenderer
 
 ASSETS = Path(__file__).with_name('assets')
 
+# Product defaults for public / non-lounge installs.
+DEFAULT_HOUSE_URL = ''
+DEFAULT_HOUSE_URL_PLACEHOLDER = 'discord.gg/your-invite'
+DEFAULT_BRAND_PRESET = 'screencue'
+BRAND_PRESET_SCREENCUE = 'screencue'
+BRAND_PRESET_INTROVRT = 'introvrt'
+INTROVRT_HOUSE_URL = 'tiny.cc/introVRt'
+
 
 def tight_image(image):
     """Trim transparent perimeter without flattening any source alpha."""
@@ -39,6 +47,50 @@ def wordmark():
     if image.isNull():
         raise RuntimeError('The bundled original-lettering wordmark is missing.')
     return tight_image(image)
+
+
+def screencue_mark():
+    """Neutral product header - no lounge lettering. Safe default for other hosts."""
+    canvas = QImage(640, 220, QImage.Format.Format_ARGB32)
+    canvas.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(canvas)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor('#1a1d24'))
+    painter.drawRoundedRect(40, 36, 120, 120, 28, 28)
+    painter.setBrush(QColor('#65e5ff'))
+    painter.drawRoundedRect(56, 52, 56, 88, 14, 14)
+    painter.setBrush(QColor('#ff4fd8'))
+    painter.drawRoundedRect(88, 68, 56, 72, 14, 14)
+    painter.setPen(QColor('white'))
+    painter.setFont(QFont('Segoe UI', 42, QFont.Weight.Bold))
+    painter.drawText(QRectF(40, 36, 120, 120), int(Qt.AlignmentFlag.AlignCenter), 'S')
+    painter.end()
+    mark = tight_image(canvas)
+    label = tight_image(overlay_text('ScreenCue', 72, 520, color='white'))
+    width = max(mark.width(), label.width())
+    height = mark.height() + 18 + label.height()
+    image = QImage(width, height, QImage.Format.Format_ARGB32)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    painter.drawImage((width - mark.width()) // 2, 0, mark)
+    painter.drawImage((width - label.width()) // 2, mark.height() + 18, label)
+    painter.end()
+    return tight_image(image)
+
+
+def brand_mark(preset: str = DEFAULT_BRAND_PRESET):
+    """Built-in artwork for a brand preset (custom uploads bypass this)."""
+    if str(preset or '').strip().lower() == BRAND_PRESET_INTROVRT:
+        return wordmark()
+    return screencue_mark()
+
+
+def normalize_brand_preset(value) -> str:
+    raw = str(value or '').strip().lower()
+    if raw == BRAND_PRESET_INTROVRT:
+        return BRAND_PRESET_INTROVRT
+    return BRAND_PRESET_SCREENCUE
 
 
 def discord_icon():
@@ -85,23 +137,28 @@ def url_block(index, url, url_size=100, max_width=1280):
     return tight_image(image)
 
 
-def compose(index, content, logo=None, url='tiny.cc/introVRt', url_size=100, max_width=1280, heading_color='#65e5ff', heading_text='UP NEXT', custom_logo=False):
+def compose(index, content, logo=None, url=DEFAULT_HOUSE_URL_PLACEHOLDER, url_size=100, max_width=1280, heading_color='#65e5ff', heading_text='UP NEXT', custom_logo=False):
     """URL growth expands/wraps the canvas without reducing the other elements."""
     if index == 0:
-        image = logo if logo is not None else wordmark()
+        image = logo if logo is not None else screencue_mark()
         if custom_logo:
             # Fit the complete artwork; never trim its padding, stretch it, or add effects.
             image = image.scaled(640,320,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
         else:
             image = scaled(image,640)
         core = [image]
-        block = url_block(index, content, url_size, max_width)
+        block = url_block(index, content or DEFAULT_HOUSE_URL_PLACEHOLDER, url_size, max_width)
     else:
         heading = tight_image(overlay_text(heading_text,42,640,color=heading_color))
         movie = movie_title_image(content)
-        signature = logo.scaled(150,90,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation) if custom_logo and logo is not None else signature_wordmark()
+        if logo is not None and custom_logo:
+            signature = logo.scaled(150, 90, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        elif logo is not None:
+            signature = tight_image(scaled(logo, 150))
+        else:
+            signature = tight_image(scaled(screencue_mark(), 150))
         core = [heading, movie, signature]
-        block = url_block(index, url, url_size, max_width)
+        block = url_block(index, url or DEFAULT_HOUSE_URL_PLACEHOLDER, url_size, max_width)
     baseline = 640 if index == 0 else max(150,max(piece.width() for piece in core))
     pieces = core + [block]
     width = max(piece.width() for piece in pieces)

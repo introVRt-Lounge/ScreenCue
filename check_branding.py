@@ -33,10 +33,14 @@ with tempfile.TemporaryDirectory() as folder:
     w = Settings(app, path)
     w.tick_timer.stop()
     w.show()
-    assert w.url_input.text() == 'tiny.cc/introVRt'
+    assert w.url_input.text() == ''
+    assert w.brand_preset == 'screencue'
     assert [s.value() for s in w.size_sliders] == [220, 240]
     assert [s.value() for s in w.horizontal_inputs] == [6, 6]
-    w.movie_input.setText('Test Movie')
+    w.lineup_widget._add_blank()
+    w.lineup_widget.title_edit.setText('Test Movie')
+    w.lineup_widget._apply_editor()
+    w.update_content()
     deadlines = w.timeline.deadlines.copy()
     for index, overlay in enumerate(w.overlays):
         overlay.show()
@@ -75,12 +79,14 @@ with tempfile.TemporaryDirectory() as folder:
     assert w.overlays[0].rendered != logo_before
     assert w.overlays[1].rendered != up_before
     logo_after = w.overlays[0].rendered.copy()
-    w.movie_input.setText('Different Movie')
+    w.lineup_widget.title_edit.setText('Different Movie')
+    w.lineup_widget._apply_editor()
+    w.update_content()
     assert w.overlays[0].rendered == logo_after
     assert w.overlays[1].rendered != up_before
-    # Export the exact app compositions for visual review, using only test content.
-    compose(0, 'tiny.cc/introVRt').save('assets/preview-logo-original-v4-test.png')
-    compose(1, 'Movie Title').save('assets/preview-up-next-original-v4-test.png')
+    # Export lounge-preset compositions for visual review (explicit wordmark).
+    compose(0, 'tiny.cc/introVRt', wordmark()).save('assets/preview-logo-original-v4-test.png')
+    compose(1, 'Movie Title', wordmark(), 'tiny.cc/introVRt').save('assets/preview-up-next-original-v4-test.png')
     w.cleanup()
     child = '''
 import sys
@@ -93,7 +99,7 @@ assert [s.value() for s in w.horizontal_inputs] == [3, 9]
 assert [s.value() for s in w.vertical_inputs] == [4, 12]
 assert [s.currentText() for s in w.anchor_inputs] == ['Top left', 'Bottom right']
 assert w.url_input.text() == 'tiny.cc/edited'
-assert w.movie_input.text() == 'Different Movie'
+assert w.lineup.movies and w.lineup.movies[0].title == 'Different Movie'
 w.cleanup()
 '''
     subprocess.run([sys.executable, '-c', child, str(path)], check=True)
