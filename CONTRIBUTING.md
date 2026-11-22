@@ -30,16 +30,18 @@ Solo maintainer direct-to-`main` is allowed for tiny docs/typos; for everything 
 
 ## Checks
 
-Windows (with venv):
+Windows (with venv) - smoke scripts as needed for the change:
 
 ```bat
 .venv\Scripts\python.exe check_foundation.py
 .venv\Scripts\python.exe check_branding.py
 .venv\Scripts\python.exe check_animations.py
+.venv\Scripts\python.exe -m unittest discover -s . -p "test_*.py" -v
 ```
 
-CI (Linux): `python -m compileall`, gitleaks, Semgrep OWASP, `pip-audit` on `requirements.txt`.
+CI (Linux): `python -m compileall`, gitleaks, Semgrep OWASP, `pip-audit` on `requirements.txt`. Behaviour claims still need the relevant `check_*.py` / unittest on Windows before "done".
 
+Docs: start at [docs/README.md](docs/README.md); operators use [docs/OPERATOR.md](docs/OPERATOR.md).
 ## Commits
 
 Conventional commits preferred (`feat:`, `fix:`, `docs:`, `chore:`).

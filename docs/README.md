@@ -1,0 +1,11 @@
+# ScreenCue docs
+
+| Doc | Audience | What |
+|-----|----------|------|
+| [OPERATOR.md](OPERATOR.md) | Lounge operators | First night, Settings map, timers, tray |
+| [TMDB.md](TMDB.md) | Operators | Optional catalogue search key |
+| [PLEX.md](PLEX.md) | Operators | Optional library / now-playing / Start-from-Plex / webhook |
+| [LINEUP_API.md](LINEUP_API.md) | Operators / OpenACP | Local HTTP lineup API + Plex webhook path |
+| [plans/](plans/) | Maintainers / agents | Design notes (may be partially historical) |
+
+Repo root: [README.md](../README.md) (pitch + install), [CONTRIBUTING.md](../CONTRIBUTING.md), [AGENTS.md](../AGENTS.md), [SUPPORT.md](../SUPPORT.md), [SECURITY.md](../SECURITY.md), [CHANGELOG.md](../CHANGELOG.md).

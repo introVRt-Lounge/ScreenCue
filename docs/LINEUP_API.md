@@ -2,15 +2,17 @@
 
 No authentication. Default bind: `127.0.0.1:8765` (Config page can change host/port).
 
-Operator guides: [TMDB.md](TMDB.md), [PLEX.md](PLEX.md).
+Operator guides: [OPERATOR.md](OPERATOR.md), [TMDB.md](TMDB.md), [PLEX.md](PLEX.md).
 
 ## Endpoints
 
 ### `GET /v1/health`
 
 ```json
-{ "ok": true, "version": "0.3.0" }
+{ "ok": true, "version": "0.3.1" }
 ```
+
+`version` matches `APP_VERSION` in `app_version.py` (whatever is currently shipping).
 
 ### `GET /v1/lineup`
 
