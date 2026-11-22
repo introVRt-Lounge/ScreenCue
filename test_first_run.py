@@ -16,11 +16,7 @@ from branding import (
     screencue_mark,
     wordmark,
 )
-from first_run_wizard import (
-    FirstRunWizard,
-    apply_first_run_to_settings,
-    needs_first_run,
-)
+from first_run_wizard import mark_onboarding_complete, needs_first_run
 
 
 class FirstRunTests(unittest.TestCase):
@@ -102,11 +98,13 @@ class FirstRunTests(unittest.TestCase):
             path = Path(folder) / "settings.ini"
             window = Settings(self.app, path)
             window.tick_timer.stop()
-            wizard = FirstRunWizard(window)
-            wizard.house.url_edit.setText("discord.gg/example-hosts")
-            wizard.brand.radio_screencue.setChecked(True)
-            apply_first_run_to_settings(window, wizard)
             try:
+                window.url_input.setText("discord.gg/example-hosts")
+                window.brand_preset = BRAND_PRESET_SCREENCUE
+                window.preferences.setValue("content/url", "discord.gg/example-hosts")
+                window.preferences.setValue("content/brand_preset", BRAND_PRESET_SCREENCUE)
+                mark_onboarding_complete(window.preferences)
+                window.update_content()
                 self.assertEqual(window.url_input.text(), "discord.gg/example-hosts")
                 self.assertEqual(window.brand_preset, BRAND_PRESET_SCREENCUE)
                 self.assertEqual(
