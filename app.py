@@ -405,6 +405,17 @@ class Settings(QWidget):
         self.enable_up_next.toggled.connect(self.change_up_next_enabled)
         tonight.addWidget(self.enable_up_next)
 
+        self.plex_start_enabled = QCheckBox('Start house clock when Plex movie plays')
+        self.plex_start_enabled.setToolTip(
+            'Opt-in. While the house clock is stopped, a new Plex movie session (poll) or '
+            'media.play webhook Starts ScreenCue. Not Bigscreen - only the configured Plex server.'
+        )
+        self.plex_start_enabled.setChecked(
+            str(self.preferences.value('integrations/plex_start_enabled', 'false')).lower() in ('true', '1')
+        )
+        self.plex_start_enabled.toggled.connect(self._change_plex_start_enabled)
+        tonight.addWidget(self.plex_start_enabled)
+
         tonight.addWidget(self._subsection_label('Run'))
         self.test_both_button = QPushButton('Test both overlays')
         self.test_both_button.setObjectName('PrimaryButton')
@@ -485,6 +496,12 @@ class Settings(QWidget):
         self.tick_timer.timeout.connect(self.tick)
         self.timeline.advance(time.monotonic())
         self.tick_timer.start()
+        self._plex_known_sessions: set[str] = set()
+        self.plex_poll_timer = QTimer(self)
+        self.plex_poll_timer.setInterval(5000)
+        self.plex_poll_timer.timeout.connect(self._poll_plex_for_start)
+        self._arm_plex_session_baseline()
+        self._sync_plex_start_timer()
         self.refresh_timer_labels()
         app.primaryScreen().geometryChanged.connect(self.reposition_overlays)
 
@@ -548,6 +565,13 @@ class Settings(QWidget):
         self.plex_status_label.setObjectName('Muted')
         plex_row.addWidget(self.plex_status_label, stretch=1)
         layout.addLayout(plex_row)
+        plex_hint = QLabel(
+            'URL must reach PMS from this PC (LAN IP or Tailscale MagicDNS/100.x). '
+            'PMS must accept that interface - prefer an address you can open in a browser from here.'
+        )
+        plex_hint.setObjectName('Muted')
+        plex_hint.setWordWrap(True)
+        layout.addWidget(plex_hint)
 
         layout.addWidget(self._subsection_label('Lineup API'))
         api_form = QFormLayout()
@@ -559,6 +583,9 @@ class Settings(QWidget):
         api_form.addRow(self.api_enabled)
         self.api_host_input = QLineEdit(str(self.preferences.value('api/lineup_host', '127.0.0.1') or '127.0.0.1'))
         self.api_host_input.setAccessibleName('Lineup API host')
+        self.api_host_input.setToolTip(
+            '127.0.0.1 = this PC only. Use 0.0.0.0 (or a Tailscale/LAN IP) so the Plex server can POST webhooks.'
+        )
         self.api_host_input.editingFinished.connect(self._save_lineup_api_settings)
         api_form.addRow('API host', self.api_host_input)
         self.api_port_input = QSpinBox()
@@ -570,9 +597,10 @@ class Settings(QWidget):
         layout.addLayout(api_form)
         tip = QLabel(
             'TMDB: themoviedb.org → Settings → API. Tonight → TMDB fills catalogue runtime.\n'
-            'Plex: optional. Tonight → Plex uses library file duration; Plex now imports an active '
-            'Plex movie session. No Bigscreen link - ScreenCue never auto-Starts from Plex.\n'
-            'Lineup API: GET/PUT http://HOST:PORT/v1/lineup and GET /v1/health. Default 127.0.0.1 (no auth).'
+            'Plex: optional. Tonight → Plex search / Plex now. Tonight checkbox can Start the house clock '
+            'from a new Plex movie play (poll) or webhook POST /v1/plex/webhook (Plex Pass). Not Bigscreen.\n'
+            'Lineup API: GET/PUT /v1/lineup, GET /v1/health, POST /v1/plex/webhook. '
+            'Webhook needs a host the Plex machine can reach (not 127.0.0.1 only).'
         )
         tip.setObjectName('Muted')
         tip.setWordWrap(True)
@@ -591,6 +619,7 @@ class Settings(QWidget):
         self.preferences.setValue('integrations/plex_base_url', self.plex_url_input.text().strip())
         self.preferences.setValue('integrations/plex_token', self.plex_token_input.text().strip())
         self.preferences.sync()
+        self._arm_plex_session_baseline()
 
     def _test_plex(self):
         import plex
@@ -606,6 +635,78 @@ class Settings(QWidget):
             self.plex_status_label.setText(str(err))
             return
         self.plex_status_label.setText(f'Connected: {name}')
+
+    def _change_plex_start_enabled(self, enabled: bool):
+        self.preferences.setValue('integrations/plex_start_enabled', bool(enabled))
+        self.preferences.sync()
+        self._arm_plex_session_baseline()
+        self._sync_plex_start_timer()
+
+    def _plex_start_is_enabled(self) -> bool:
+        if hasattr(self, 'plex_start_enabled'):
+            return self.plex_start_enabled.isChecked()
+        return str(self.preferences.value('integrations/plex_start_enabled', 'false')).lower() in ('true', '1')
+
+    def _arm_plex_session_baseline(self):
+        """Snapshot current sessions so an already-playing movie does not Start immediately."""
+        import plex
+
+        self._plex_known_sessions = set()
+        base, token = self.plex_config()
+        if not plex.configured(base, token):
+            return
+        try:
+            rows = plex.active_movie_sessions(base, token)
+        except plex.PlexError:
+            return
+        self._plex_known_sessions = {row['session_key'] for row in rows}
+
+    def _sync_plex_start_timer(self):
+        if not hasattr(self, 'plex_poll_timer'):
+            return
+        if self._plex_start_is_enabled():
+            self.plex_poll_timer.start()
+        else:
+            self.plex_poll_timer.stop()
+
+    def _poll_plex_for_start(self):
+        import plex
+
+        if not self._plex_start_is_enabled():
+            return
+        if self.timeline.state != 'stopped':
+            return
+        base, token = self.plex_config()
+        if not plex.configured(base, token):
+            return
+        try:
+            rows = plex.active_movie_sessions(base, token)
+        except plex.PlexError:
+            return
+        known = getattr(self, '_plex_known_sessions', set())
+        current = {row['session_key'] for row in rows}
+        newcomers = current - known
+        self._plex_known_sessions = current
+        if not newcomers:
+            return
+        self._start_from_plex(reason='Plex session')
+
+    def _handle_plex_webhook(self, payload: dict):
+        import plex
+
+        if not self._plex_start_is_enabled():
+            return
+        if not plex.webhook_requests_start(payload):
+            return
+        # HTTP thread → UI thread
+        QTimer.singleShot(0, lambda: self._start_from_plex(reason='Plex webhook'))
+
+    def _start_from_plex(self, reason: str = 'Plex'):
+        if self.timeline.state != 'stopped':
+            return
+        self.start_timers()
+        if hasattr(self, 'status'):
+            self.status.setText(f'{reason}: house clock started. Reset stops it.')
 
     def _save_lineup_api_settings(self, *_args):
         self.preferences.setValue('api/lineup_enabled', self.api_enabled.isChecked())
@@ -651,10 +752,12 @@ class Settings(QWidget):
                 set_lineup=self._apply_lineup_from_api,
                 host=host,
                 port=port,
+                on_plex_webhook=self._handle_plex_webhook,
             )
             self.lineup_api.start()
             if hasattr(self, 'api_status_label'):
-                self.api_status_label.setText(f'Listening on {self.lineup_api.base_url}')
+                webhook = f'{self.lineup_api.base_url}/v1/plex/webhook'
+                self.api_status_label.setText(f'Listening on {self.lineup_api.base_url} · webhook {webhook}')
         except OSError as err:
             self.lineup_api = None
             if hasattr(self, 'api_status_label'):
@@ -1374,6 +1477,8 @@ class Settings(QWidget):
 
     def cleanup(self):
         self.tick_timer.stop()
+        if hasattr(self, 'plex_poll_timer'):
+            self.plex_poll_timer.stop()
         if getattr(self, 'lineup_api', None) is not None:
             try:
                 self.lineup_api.stop()

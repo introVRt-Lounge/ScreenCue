@@ -92,6 +92,8 @@ class SettingsUiTests(unittest.TestCase):
             self.window.plex_config(),
             ("http://192.168.1.10:32400", "secret-token"),
         )
+        self.assertTrue(hasattr(self.window, "plex_start_enabled"))
+        self.assertFalse(self.window.plex_start_enabled.isChecked())
 
     def test_tonight_page_has_section_labels(self):
         texts = [

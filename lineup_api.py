@@ -1,4 +1,4 @@
-"""Localhost HTTP API for Tonight lineup (no auth)."""
+"""Local HTTP API for Tonight lineup + optional Plex webhook (no auth)."""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,7 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from app_version import APP_VERSION
-from lineup import MovieEntry, TonightLineup
+from lineup import TonightLineup
 
 
 class LineupApiServer:
@@ -20,9 +20,11 @@ class LineupApiServer:
         set_lineup: Callable[[TonightLineup], None],
         host: str = "127.0.0.1",
         port: int = 8765,
+        on_plex_webhook: Callable[[dict], None] | None = None,
     ):
         self.get_lineup = get_lineup
         self.set_lineup = set_lineup
+        self.on_plex_webhook = on_plex_webhook
         self.host = host
         self.port = int(port)
         self._httpd: ThreadingHTTPServer | None = None
@@ -50,9 +52,12 @@ class LineupApiServer:
                 if body:
                     self.wfile.write(body)
 
-            def _read_json(self) -> dict:
+            def _read_body(self) -> bytes:
                 length = int(self.headers.get("Content-Length") or 0)
-                raw = self.rfile.read(length) if length else b"{}"
+                return self.rfile.read(length) if length else b""
+
+            def _read_json(self) -> dict:
+                raw = self._read_body()
                 try:
                     data = json.loads(raw.decode("utf-8") or "{}")
                 except json.JSONDecodeError as err:
@@ -85,6 +90,34 @@ class LineupApiServer:
                     self._send(200, night.to_dict())
                 except ValueError as err:
                     self._send(400, {"error": str(err)})
+
+            def do_POST(self):  # noqa: N802
+                path = urlparse(self.path).path.rstrip("/") or "/"
+                if path != "/v1/plex/webhook":
+                    self._send(404, {"error": "not found"})
+                    return
+                import plex
+
+                raw = self._read_body()
+                try:
+                    payload = plex.parse_webhook_body(self.headers.get("Content-Type"), raw)
+                except plex.PlexError as err:
+                    self._send(400, {"error": str(err)})
+                    return
+                if api.on_plex_webhook is not None:
+                    try:
+                        api.on_plex_webhook(payload)
+                    except Exception as err:  # noqa: BLE001 - surface to caller
+                        self._send(500, {"error": str(err)})
+                        return
+                self._send(
+                    200,
+                    {
+                        "ok": True,
+                        "event": payload.get("event"),
+                        "start": plex.webhook_requests_start(payload),
+                    },
+                )
 
         self._httpd = ThreadingHTTPServer((self.host, self.port), Handler)
         self._thread = threading.Thread(target=self._httpd.serve_forever, name="ScreenCueLineupApi", daemon=True)
