@@ -35,7 +35,7 @@ Or paste the key on **Config** and leave the field; it syncs on edit finished.
 
 ## Attribution
 
-TMDB terms require attribution for apps that use their API/data. ScreenCue is internal Lounge tooling; if you redistribute a build publicly, follow [TMDB attribution](https://developer.themoviedb.org/docs/faq) (About / credits).
+TMDB terms require attribution for apps that use their API/data. ScreenCue shows the required notice in About: "This product uses the TMDB API but is not endorsed or certified by TMDB." See [TMDB FAQ attribution](https://developer.themoviedb.org/docs/faq) and [logos](https://www.themoviedb.org/about/logos-attribution).
 
 ## Related
 

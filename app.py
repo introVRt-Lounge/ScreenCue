@@ -6,7 +6,17 @@ from dataclasses import replace
 from timing import Timeline
 from animations import STYLES, animation_frame
 from custom_images import ImageStore,ImageError
-from branding import compose, wordmark, tight_image, anchored_rect
+from branding import (
+    BRAND_PRESET_INTROVRT,
+    DEFAULT_BRAND_PRESET,
+    DEFAULT_HOUSE_URL,
+    DEFAULT_HOUSE_URL_PLACEHOLDER,
+    brand_mark,
+    compose,
+    normalize_brand_preset,
+    tight_image,
+    anchored_rect,
+)
 from pathlib import Path
 from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStandardPaths, QThread, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap, QFont
@@ -15,6 +25,8 @@ from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
     QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy)
 
 from about_dialog import AboutDialog, show_about as open_about_dialog
+from first_run_wizard import needs_first_run, run_first_run
+
 from duration_widgets import (
     make_hm_edit,
     make_ms_edit,
@@ -109,9 +121,9 @@ class Overlay(QWidget):
         self.custom_logo = False
         self.heading_color = '#65e5ff'
         self.url_size = 100
-        self.server_url = 'tiny.cc/introVRt'
+        self.server_url = DEFAULT_HOUSE_URL
         self.index = 0 if title != 'UP NEXT' else 1
-        self.logo = wordmark()
+        self.logo = brand_mark(DEFAULT_BRAND_PRESET)
         self.width_pixels = 220 if self.index == 0 else 240
         self.anchor = 'bottom left'
         self.horizontal = 6
@@ -230,8 +242,19 @@ class Settings(QWidget):
     def __init__(self, app, settings_path=None):
         super().__init__()
         self.app = app
-        self.preferences = QSettings(str(settings_path or user_settings_path()),
-                                     QSettings.Format.IniFormat)
+        settings_file = Path(settings_path) if settings_path is not None else user_settings_path()
+        self.preferences = QSettings(str(settings_file), QSettings.Format.IniFormat)
+        # Capture before any setValue - defaults would create the ini and fake a legacy profile.
+        self._pending_first_run = needs_first_run(self.preferences, settings_file=settings_file)
+        if self.preferences.contains('content/brand_preset'):
+            self.brand_preset = normalize_brand_preset(
+                self.preferences.value('content/brand_preset', DEFAULT_BRAND_PRESET)
+            )
+        elif self._pending_first_run:
+            self.brand_preset = DEFAULT_BRAND_PRESET
+        else:
+            # Pre-public installs shipped lounge art as the silent default.
+            self.brand_preset = BRAND_PRESET_INTROVRT
         self.image_store = ImageStore(Path(self.preferences.fileName()).parent)
         self.lineup_path = lineup_path_for_settings(self.preferences.fileName())
         self.lineup = TonightLineup.load(self.lineup_path)
@@ -249,7 +272,7 @@ class Settings(QWidget):
         apply_settings_theme(self, self.theme_preference)
         self.resize(980, min(760, app.primaryScreen().availableGeometry().height() - 40))
         self.timeline = Timeline()
-        self.overlays = [Overlay('IntroVRt Lounge', 'tiny.cc/introVRt'),
+        self.overlays = [Overlay('ScreenCue', DEFAULT_HOUSE_URL),
                          Overlay('UP NEXT', '')]
 
         self.interval_inputs = []
@@ -354,12 +377,19 @@ class Settings(QWidget):
 
         tonight.addWidget(self._subsection_label('House'))
         house = QFormLayout()
-        saved_url = str(self.preferences.value('content/url', 'tiny.cc/introVRt'))
+        saved_url = str(self.preferences.value('content/url', DEFAULT_HOUSE_URL) or '')
         if saved_url == 'example.com':
-            saved_url = 'tiny.cc/introVRt'
+            saved_url = DEFAULT_HOUSE_URL
         self.url_input = QLineEdit(saved_url)
-        self.url_input.setPlaceholderText('Your URL')
+        self.url_input.setPlaceholderText(DEFAULT_HOUSE_URL_PLACEHOLDER)
         house.addRow('Logo URL', self.url_input)
+        self.brand_preset_input = QComboBox()
+        self.brand_preset_input.addItem('ScreenCue default', DEFAULT_BRAND_PRESET)
+        self.brand_preset_input.addItem('introVRt Lounge preset', BRAND_PRESET_INTROVRT)
+        preset_index = self.brand_preset_input.findData(self.brand_preset)
+        self.brand_preset_input.setCurrentIndex(max(0, preset_index))
+        self.brand_preset_input.currentIndexChanged.connect(self._change_brand_preset)
+        house.addRow('Brand', self.brand_preset_input)
         tonight.addLayout(house)
 
         tonight.addWidget(self._subsection_label('Lineup'))
@@ -458,7 +488,7 @@ class Settings(QWidget):
         about_host.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         about_layout = QVBoxLayout(about_host)
         about_layout.setContentsMargins(0, 0, 0, 0)
-        embedded = AboutDialog(about_host, embedded=True)
+        embedded = AboutDialog(about_host, embedded=True, brand_preset=self.brand_preset)
         embedded.setWindowFlags(Qt.WindowType.Widget)
         about_layout.addWidget(embedded)
         self.pages.addWidget(about_host)
@@ -1091,11 +1121,26 @@ class Settings(QWidget):
             warning = 'Saved image unavailable — using default'
         overlay = self.overlays[index]
         overlay.custom_logo = image is not None
-        overlay.logo = image if image is not None else wordmark()
+        overlay.logo = image if image is not None else brand_mark(self.brand_preset)
         overlay.rebuild_content()
-        self.image_labels[index].setText(warning or f'Overlay {index+1}: '+('Custom image' if overlay.custom_logo else 'IntroVRt Lounge default'))
+        if overlay.custom_logo:
+            default_label = 'Custom image'
+        elif self.brand_preset == BRAND_PRESET_INTROVRT:
+            default_label = 'introVRt Lounge preset'
+        else:
+            default_label = 'ScreenCue default'
+        self.image_labels[index].setText(warning or f'Overlay {index+1}: {default_label}')
         self.image_thumbnails[index].setPixmap(QPixmap.fromImage(overlay.logo).scaled(86,64,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
         self.refresh_placement_preview(index)
+
+    def _change_brand_preset(self, _index=None):
+        self.brand_preset = normalize_brand_preset(self.brand_preset_input.currentData())
+        self.preferences.setValue('content/brand_preset', self.brand_preset)
+        self.preferences.sync()
+        for i in (0, 1):
+            if not self.image_choices[i]:
+                self.load_overlay_image(i)
+        self.update_content()
 
     def set_image_choice(self,index,choice):
         self.image_choices[index] = choice
@@ -1504,6 +1549,8 @@ def main():
         from packaged_checks import run_package_checks
         return run_package_checks(app, sys.argv[2:])
     settings = Settings(app)
+    if settings._pending_first_run:
+        run_first_run(settings)
     settings.show()
     return app.exec()
 

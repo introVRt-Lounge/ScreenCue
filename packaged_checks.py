@@ -27,7 +27,8 @@ def run_package_checks(app,args):
         if phase=='first':
             check(not w.movie_input.text(),'Fresh tester profile contains no saved movie title')
             check(w.heading_input.text()=='UP NEXT' and not any(w.image_choices),'Fresh profile has default heading and built-in artwork only')
-            check(w.url_input.text()=='tiny.cc/introVRt','Only the approved public URL preset is present')
+            check(w.url_input.text()=='','Fresh profile starts with an empty house URL')
+            check(w.brand_preset=='screencue','Fresh profile uses the neutral ScreenCue brand preset')
             # Image fixtures are generated inside the isolated test profile, never bundled.
             fixture=profile.parent/'custom.png'
             image=QImage(120,80,QImage.Format.Format_ARGB32);image.fill(Qt.GlobalColor.transparent)
