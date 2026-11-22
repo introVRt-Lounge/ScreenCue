@@ -1,4 +1,4 @@
-"""Public Lounge URLs for About / Credits / Feedback."""
+"""Project / org URLs for About / Credits / Feedback (introVRt maintains ScreenCue)."""
 
 WEBSITE = "https://www.introvrtlounge.com/"
 # Preferred Discord invite shortlink - do not substitute raw discord.gg codes.

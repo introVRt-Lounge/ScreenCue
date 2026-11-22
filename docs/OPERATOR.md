@@ -5,15 +5,16 @@ Windows only. Settings stay on this PC under `%LOCALAPPDATA%\ScreenCue` (never c
 ## First night
 
 1. Install **Velopack Setup.exe** from [Releases](https://github.com/introVRt-Lounge/ScreenCue/releases) (or silent apply via `scripts/install-local.ps1` on Teemo).
-2. Open **Settings** from the tray (double-click the tray icon).
-3. **Tonight**
-   - House: Discord / Lounge URL (default `tiny.cc/introVRt`).
+2. On a **fresh** profile, complete the first-run wizard (house URL + brand graphics). Existing installs skip it.
+3. Open **Settings** from the tray (double-click the tray icon) if it is not already open.
+4. **Tonight**
+   - House: Discord / invite URL (placeholder `discord.gg/your-invite`). Brand: ScreenCue default, introVRt preset, or custom upload on Logo pages.
    - Lineup: add films (drag to reorder). Optional **TMDB** / **Plex** fill - see [TMDB.md](TMDB.md), [PLEX.md](PLEX.md).
    - Announcement: heading, timing before first film ends, enable checkbox, accent color.
    - Run: **Start** begins the house clock. **Pause** / **Reset** / **Test both overlays** as needed.
-4. **Logo** and **Announcement** pages: artwork, Interval / On screen, opacity/size, **Corners** (visual map), Placement mode, margins, animation. Left cinema preview shows placement (including Sequence / Random).
-5. **Config**: TMDB key, Plex URL/token, lineup API bind, optional **Start house clock when Plex movie plays** (also on Tonight).
-6. Close Settings - ScreenCue stays in the tray. **Quit** only from the tray menu.
+5. **Logo** and **Announcement** pages: artwork, Interval / On screen, opacity/size, **Corners** (visual map), Placement mode, margins, animation. Left cinema preview shows placement (including Sequence / Random).
+6. **Config**: TMDB key, Plex URL/token, lineup API bind, optional **Start house clock when Plex movie plays** (also on Tonight).
+7. Close Settings - ScreenCue stays in the tray. **Quit** only from the tray menu.
 
 ## What Start means
 
@@ -27,7 +28,7 @@ Windows only. Settings stay on this PC under `%LOCALAPPDATA%\ScreenCue` (never c
 | Logo | Overlay 1 (logo + URL) |
 | Announcement | Overlay 2 (UP NEXT / heading + title) |
 | Config | Integrations + local API |
-| About | Version, Lounge links, updates |
+| About | Version, project links, TMDB attribution, updates |
 
 ## Overlays behaviour (short)
 
@@ -35,6 +36,10 @@ Windows only. Settings stay on this PC under `%LOCALAPPDATA%\ScreenCue` (never c
 - Default intervals are roughly logo every 15 min / announcement every 45 min (editable).
 - Blank announcement title skips scheduled UP NEXT.
 - Closing Settings does not quit the app.
+
+## Other host groups
+
+Neutral defaults + first-run wizard: [PUBLIC.md](PUBLIC.md).
 
 ## Help
 
