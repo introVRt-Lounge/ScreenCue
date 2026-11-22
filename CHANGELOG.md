@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-22
+
+### Added
+
+- Opt-in **Start house clock when Plex movie plays** (Tonight): polls sessions; optional Plex Pass webhook `POST /v1/plex/webhook`.
+- Config notes: Plex URL must be reachable from this PC (LAN/Tailscale); webhook needs API host the Plex server can reach.
+
 ## [0.3.0] - 2026-11-21
 
 ### Added
 
 - Optional Plex integration (Config URL + token): Tonight **Plex** library search uses file duration; **Plex now** imports an active Plex movie session into the lineup.
-- Explicit non-goal: no Bigscreen coupling and no auto house-clock Start from Plex.
+- Explicit non-goal: no Bigscreen coupling (Plex Start is a separate opt-in).
 
 ## [0.2.7] - 2026-11-21
 

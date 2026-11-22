@@ -14,7 +14,7 @@
 | Tonight Plex search | `/hubs/search` movies → fill selected row (source=`plex`). |
 | Tonight Plex now | `/status/sessions` movie sessions → pick/import (operator click). |
 
-## Follow-ups (not this PR)
+## Follow-up (#50)
 
-- Arm Start on next matching Plex session (opt-in poll).
-- Webhook receiver (needs Plex Pass + inbound URL).
+- Opt-in Start house clock from Plex play: poll `/status/sessions` + `POST /v1/plex/webhook`.
+- Config tip: Plex URL must be reachable from ScreenCue (LAN or Tailscale). Webhook needs API host reachable from PMS.
