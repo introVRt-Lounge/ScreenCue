@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Operator docs: [docs/TMDB.md](docs/TMDB.md), [docs/PLEX.md](docs/PLEX.md).
+
 ## [0.3.1] - 2026-11-22
 
 ### Added
