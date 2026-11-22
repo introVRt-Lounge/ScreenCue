@@ -2,7 +2,8 @@
 
 | Doc | Audience | What |
 |-----|----------|------|
-| [OPERATOR.md](OPERATOR.md) | Lounge operators | First night, Settings map, timers, tray |
+| [OPERATOR.md](OPERATOR.md) | Host operators | First night, Settings map, timers, tray |
+| [PUBLIC.md](PUBLIC.md) | Maintainers / other groups | Public readiness + what is lounge-specific |
 | [TMDB.md](TMDB.md) | Operators | Optional catalogue search key |
 | [PLEX.md](PLEX.md) | Operators | Optional library / now-playing / Start-from-Plex / webhook |
 | [LINEUP_API.md](LINEUP_API.md) | Operators / OpenACP | Local HTTP lineup API + Plex webhook path |

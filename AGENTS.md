@@ -45,9 +45,10 @@ If the operator describes substantive work but no issue exists, **create the iss
 - Stay visually quiet; do not distract from the movie.
 - No automatic Bigscreen detection or Bigscreen API sniffing.
 - Opt-in **Plex** Start (session poll and/or webhook) is allowed when the operator enables it on Tonight/Config - that is not Bigscreen coupling. See [docs/PLEX.md](docs/PLEX.md).
-- Preserve approved corner / branding until artwork replacement is approved.
+- **Brand:** silent default for new profiles is the neutral ScreenCue mark + empty house URL (first-run wizard). introVRt wordmark/URL is an **optional preset**, not the baked default. See [docs/PUBLIC.md](docs/PUBLIC.md).
 - User uploads/settings: `%LOCALAPPDATA%\ScreenCue` - do not commit live `settings.ini`.
 - Operator landing docs: [docs/OPERATOR.md](docs/OPERATOR.md), index [docs/README.md](docs/README.md).
+- Do not flip GitHub visibility without an explicit operator gate (checklist in PUBLIC.md).
 
 ## Releases
 
