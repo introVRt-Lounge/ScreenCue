@@ -1,26 +1,40 @@
 # ScreenCue
 
 [![CI](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml/badge.svg)](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/introVRt-Lounge/ScreenCue?include_prereleases&label=release)](https://github.com/introVRt-Lounge/ScreenCue/releases/latest)
+
+<p align="center">
+  <img src="assets/screencue-mark.png" alt="ScreenCue logo" width="128" height="128" />
+</p>
 
 Windows overlays for VR movie nights and Bigscreen hosts: a quiet house logo + invite URL, and an UP NEXT / announcement card. Created by [introVRt Lounge](https://www.introvrtlounge.com/); built so **any** host group can use their own brand.
 
 Not a Bigscreen detector - you Start when the house is ready, or optionally let Plex Start for you.
 
-## Overlays
+## Install (end users)
 
-Default ScreenCue mark (cyan / magenta cue + invite placeholder):
+1. Open **[Latest Release](https://github.com/introVRt-Lounge/ScreenCue/releases/latest)**.
+2. Download **ScreenCue Setup.exe** (Velopack). That is the only supported install/update path (no ZIP).
+3. Run Setup. ScreenCue lands in the system tray; Settings open on first launch.
 
-![Logo overlay preview](assets/preview-logo-screencue.png)
+Settings live under `%LOCALAPPDATA%\ScreenCue`. Closing Settings leaves ScreenCue in the tray; quit from the tray menu.
 
-UP NEXT card (heading, title, signature + invite):
+In-app updates use the same Velopack channel as GitHub Releases.
 
-![UP NEXT overlay preview](assets/preview-up-next-screencue.png)
+## Releases (maintainers)
 
-## Install
+Ship train (perfect-github Tier D):
 
-Use the **Velopack Setup.exe** from [GitHub Releases](https://github.com/introVRt-Lounge/ScreenCue/releases). That is the only supported install/update path (no ZIP).
+| Trigger | What ships |
+|---------|------------|
+| `feat:` / breaking commit lands on `main` | Auto **minor** / **major** Velopack GitHub Release |
+| `fix:` / `docs:` / `chore:` on `main` | **No** auto release (use dispatch for a patch) |
+| Actions → **Release** → Run workflow | Explicit version or empty = bump patch |
+| Push tag `vX.Y.Z` | Publish that version |
 
-Settings live under `%LOCALAPPDATA%\ScreenCue`. Closing Settings leaves ScreenCue in the system tray; quit from the tray menu.
+Assets: Velopack `Setup.exe` + update packages only. Local Teemo apply: `scripts/build-velopack.ps1` then `scripts/install-local.ps1` (silent - never leave a Setup dialog for a human).
+
+Version source: [`app_version.py`](app_version.py). History: [CHANGELOG.md](CHANGELOG.md).
 
 ## First run
 
@@ -31,6 +45,16 @@ On a fresh profile, ScreenCue opens a short setup wizard:
 3. Finish → Tonight Settings
 
 Existing lounge installs keep their settings and skip the wizard.
+
+## Overlays
+
+Default ScreenCue mark (cyan / magenta cue + invite placeholder):
+
+![Logo overlay preview](assets/preview-logo-screencue.png)
+
+UP NEXT card (heading, title, signature + invite):
+
+![UP NEXT overlay preview](assets/preview-up-next-screencue.png)
 
 ## First night
 
@@ -52,7 +76,7 @@ Walkthrough: [docs/OPERATOR.md](docs/OPERATOR.md). Public readiness: [docs/PUBLI
 | [docs/PLEX.md](docs/PLEX.md) | Library, sessions, opt-in Start, webhook |
 | [docs/LINEUP_API.md](docs/LINEUP_API.md) | Local HTTP lineup + Plex webhook |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Dev setup, checks, PR habit |
-| [AGENTS.md](AGENTS.md) | Agent / Teemo apply rules |
+| [AGENTS.md](AGENTS.md) | Agent / Teemo apply + ship train |
 | [SUPPORT.md](SUPPORT.md) / [SECURITY.md](SECURITY.md) | Help and disclosure |
 
 ## Maintainers (short)
@@ -64,6 +88,6 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Local Velopack build + silent apply on Teemo: `scripts/build-velopack.ps1` then `scripts/install-local.ps1` (never leave an interactive Setup dialog).
+Regenerate packaging logo: `python packaging/make_icon.py` → `packaging/ScreenCue.ico` + `assets/screencue-mark.png`.
 
-Version and history: [CHANGELOG.md](CHANGELOG.md). License: [LICENSE](LICENSE) (MIT).
+License: [LICENSE](LICENSE) (MIT).
