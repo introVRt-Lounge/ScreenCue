@@ -13,7 +13,9 @@ from PySide6.QtWidgets import QApplication
 from screencue.branding import (
     BRAND_PRESET_INTROVRT,
     BRAND_PRESET_SCREENCUE,
+    SCREENCUE_MARK_PATH,
     brand_mark,
+    load_screencue_tile,
     screencue_mark,
     wordmark,
 )
@@ -42,6 +44,17 @@ class FirstRunTests(unittest.TestCase):
             (neutral.width(), neutral.height()),
             (lounge.width(), lounge.height()),
         )
+
+    def test_app_icon_tile_matches_readme_mark_file(self):
+        self.assertTrue(SCREENCUE_MARK_PATH.is_file(), "assets/screencue-mark.png missing")
+        from screencue.app import app_icon
+
+        icon = app_icon()
+        self.assertFalse(icon.isNull())
+        tile = load_screencue_tile(64)
+        self.assertFalse(tile.isNull())
+        self.assertEqual(tile.width(), 64)
+        self.assertEqual(tile.height(), 64)
 
     def test_brand_mark_presets(self):
         self.assertEqual(
