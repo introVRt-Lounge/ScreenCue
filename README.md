@@ -38,11 +38,12 @@ Version source: [`screencue/app_version.py`](screencue/app_version.py). History:
 
 ## First run
 
-On a fresh profile, ScreenCue opens a short setup wizard:
+On a fresh profile, ScreenCue opens a setup wizard:
 
-1. Your house Discord / invite / short URL
-2. Brand graphics - ScreenCue default mark, optional introVRt Lounge preset, or upload your logo (live preview)
-3. Finish → Tonight Settings
+1. Your house Discord / invite / short URL (text on the overlay)
+2. Brand graphics - ScreenCue default, introVRt preset, **upload**, or **logo image URL** (live preview)
+3. Optional Advanced: guided TMDB API key + Plex URL/token (skip anytime; Config still works later)
+4. Finish → ScreenCue stays in the **system tray**. **Click** the tray icon to Start the house clock; **double-click** for Settings.
 
 Existing lounge installs keep their settings and skip the wizard.
 

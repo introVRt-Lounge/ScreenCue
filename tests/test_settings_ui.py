@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QPushButton,
+    QSystemTrayIcon,
     QToolButton,
 )
 
@@ -64,6 +65,33 @@ class SettingsUiTests(unittest.TestCase):
     def test_tray_quit_remains_last_action(self):
         actions = self.window.tray.contextMenu().actions()
         self.assertEqual(actions[-1].text(), "Quit")
+
+    def test_plex_tray_action_hidden_until_configured(self):
+        self.assertFalse(self.window.plex_tray_action.isVisible())
+        self.window.plex_url_input.setText("http://192.168.1.10:32400")
+        self.window.plex_token_input.setText("secret-token")
+        self.window._save_plex_settings()
+        self.assertTrue(self.window.plex_tray_action.isVisible())
+        self.window.plex_tray_action.setChecked(True)
+        self.assertTrue(self.window._plex_start_is_enabled())
+        self.assertTrue(self.window.plex_start_enabled.isChecked())
+
+    def test_tray_single_click_starts_after_debounce(self):
+        self.window.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
+        self.assertTrue(self.window._tray_click_timer.isActive())
+        self.window._tray_click_timer.stop()
+        self.window.tray_start_house_clock()
+        self.assertEqual(self.window.timeline.state, "running")
+        self.window.tray_start_house_clock()
+        self.assertEqual(self.window.timeline.state, "running")
+
+    def test_tray_double_click_cancels_start_opens_settings(self):
+        self.window.hide()
+        self.window.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
+        self.assertTrue(self.window._tray_click_timer.isActive())
+        self.window.tray_activated(QSystemTrayIcon.ActivationReason.DoubleClick)
+        self.assertFalse(self.window._tray_click_timer.isActive())
+        self.assertTrue(self.window.isVisible())
 
     def test_placement_previews_exist(self):
         self.assertTrue(hasattr(self.window, "placement_previews"))
