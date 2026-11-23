@@ -19,7 +19,7 @@ from .branding import (
 )
 from pathlib import Path
 from PySide6.QtCore import Qt, QRect, QRectF, QSettings, Property, QTimer, QStandardPaths, QThread, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap, QFont
+from PySide6.QtGui import QAction, QColor, QGuiApplication, QIcon, QPainter, QPixmap, QFont
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
     QPushButton, QSystemTrayIcon, QMenu, QHBoxLayout, QSlider, QLineEdit, QSpinBox, QFormLayout, QComboBox, QScrollArea, QColorDialog, QCheckBox, QFileDialog, QMessageBox,
     QListWidget, QListWidgetItem, QStackedWidget, QFrame, QSizePolicy)
@@ -506,10 +506,19 @@ class Settings(QWidget):
 
         # Custom pixmap icon (not live SystemIcons) - Windows blanks SystemIcons when assigned raw.
         self.tray = QSystemTrayIcon(app_icon(), self)
-        self.tray.setToolTip('ScreenCue')
+        self.tray.setToolTip('ScreenCue - click to Start, double-click Settings')
+        self._tray_click_timer = QTimer(self)
+        self._tray_click_timer.setSingleShot(True)
+        self._tray_click_timer.setInterval(280)
+        self._tray_click_timer.timeout.connect(self.tray_start_house_clock)
         menu = QMenu(self)
         menu.addAction('Settings', self.open_settings)
         menu.addAction('Hide All', self.hide_overlays)
+        self.plex_tray_action = QAction('Start when Plex plays', self)
+        self.plex_tray_action.setCheckable(True)
+        self.plex_tray_action.setChecked(self._plex_start_is_enabled())
+        self.plex_tray_action.toggled.connect(self._tray_plex_start_toggled)
+        menu.addAction(self.plex_tray_action)
         menu.addSeparator()
         menu.addAction('Check for updates…', self.check_for_updates_interactive)
         menu.addAction("What's New…", self.show_whats_new)
@@ -519,6 +528,7 @@ class Settings(QWidget):
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(self.tray_activated)
         self.tray.show()
+        self._refresh_plex_tray_action()
         app.aboutToQuit.connect(self.cleanup)
         QTimer.singleShot(2500, self.check_for_updates_quiet)
         self.tick_timer = QTimer(self)
@@ -650,6 +660,7 @@ class Settings(QWidget):
         self.preferences.setValue('integrations/plex_token', self.plex_token_input.text().strip())
         self.preferences.sync()
         self._arm_plex_session_baseline()
+        self._refresh_plex_tray_action()
 
     def _test_plex(self):
         from . import plex
@@ -671,11 +682,40 @@ class Settings(QWidget):
         self.preferences.sync()
         self._arm_plex_session_baseline()
         self._sync_plex_start_timer()
+        if hasattr(self, 'plex_tray_action'):
+            blocked = self.plex_tray_action.blockSignals(True)
+            self.plex_tray_action.setChecked(bool(enabled))
+            self.plex_tray_action.blockSignals(blocked)
+        self._refresh_plex_tray_action()
 
     def _plex_start_is_enabled(self) -> bool:
         if hasattr(self, 'plex_start_enabled'):
             return self.plex_start_enabled.isChecked()
         return str(self.preferences.value('integrations/plex_start_enabled', 'false')).lower() in ('true', '1')
+
+    def _plex_is_configured(self) -> bool:
+        from . import plex
+
+        base, token = self.plex_config()
+        return plex.configured(base, token)
+
+    def _refresh_plex_tray_action(self) -> None:
+        if not hasattr(self, 'plex_tray_action'):
+            return
+        configured = self._plex_is_configured()
+        self.plex_tray_action.setVisible(configured)
+        self.plex_tray_action.setEnabled(configured)
+        if configured:
+            blocked = self.plex_tray_action.blockSignals(True)
+            self.plex_tray_action.setChecked(self._plex_start_is_enabled())
+            self.plex_tray_action.blockSignals(blocked)
+
+    def _tray_plex_start_toggled(self, enabled: bool) -> None:
+        if hasattr(self, 'plex_start_enabled'):
+            blocked = self.plex_start_enabled.blockSignals(True)
+            self.plex_start_enabled.setChecked(bool(enabled))
+            self.plex_start_enabled.blockSignals(blocked)
+        self._change_plex_start_enabled(enabled)
 
     def _arm_plex_session_baseline(self):
         """Snapshot current sessions so an already-playing movie does not Start immediately."""
@@ -1429,9 +1469,23 @@ class Settings(QWidget):
         self.raise_()
         self.activateWindow()
 
+    def tray_start_house_clock(self):
+        """Single-click tray: Start, or Restart if the house clock is already running."""
+        if getattr(self.timeline, 'state', 'stopped') != 'stopped':
+            self.reset_timers()
+        self.start_timers()
+        try:
+            self.status.setText('House clock started from tray.')
+        except Exception:
+            pass
+
     def tray_activated(self, reason):
+        # Debounce: Windows often fires Trigger then DoubleClick; cancel Start on double-click.
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self._tray_click_timer.stop()
             self.open_settings()
+        elif reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self._tray_click_timer.start()
 
     def show_about(self):
         open_about_dialog(self)

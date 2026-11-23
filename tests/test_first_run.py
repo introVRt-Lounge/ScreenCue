@@ -4,6 +4,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PySide6.QtCore import QSettings
 from PySide6.QtGui import QImage
@@ -16,7 +17,14 @@ from screencue.branding import (
     screencue_mark,
     wordmark,
 )
-from screencue.first_run_wizard import mark_onboarding_complete, needs_first_run
+from screencue.custom_images import ImageError
+from screencue.first_run_wizard import (
+    FirstRunWizard,
+    apply_first_run_to_settings,
+    fetch_logo_from_url,
+    mark_onboarding_complete,
+    needs_first_run,
+)
 
 
 class FirstRunTests(unittest.TestCase):
@@ -111,6 +119,81 @@ class FirstRunTests(unittest.TestCase):
                     str(window.preferences.value("onboarding/completed")).lower(),
                     "true",
                 )
+            finally:
+                window.cleanup()
+
+    def test_fetch_logo_from_url_rejects_non_http(self):
+        with self.assertRaises(ImageError):
+            fetch_logo_from_url("file:///C:/secret.png")
+        with self.assertRaises(ImageError):
+            fetch_logo_from_url("not-a-url")
+
+    def test_fetch_logo_from_url_writes_valid_png(self):
+        image = QImage(32, 32, QImage.Format.Format_ARGB32)
+        image.fill(0xFF112233)
+        with tempfile.TemporaryDirectory() as folder:
+            raw = Path(folder) / "src.png"
+            self.assertTrue(image.save(str(raw), "PNG"))
+            payload = raw.read_bytes()
+
+            class _Resp:
+                headers = mock.Mock()
+                headers.get_content_type = mock.Mock(return_value="image/png")
+
+                def read(self, _n):
+                    return payload
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_args):
+                    return False
+
+            with mock.patch(
+                "screencue.first_run_wizard.urllib.request.urlopen",
+                return_value=_Resp(),
+            ):
+                dest = Path(folder) / "out"
+                path = fetch_logo_from_url("https://example.com/logo.png", dest_dir=dest)
+            self.assertTrue(path.is_file())
+            loaded = QImage(str(path))
+            self.assertFalse(loaded.isNull())
+
+    def test_ready_page_next_id_branches_on_advanced(self):
+        wizard = FirstRunWizard()
+        wizard.ready.advanced_check.setChecked(False)
+        self.assertEqual(wizard.ready.nextId(), -1)
+        wizard.ready.advanced_check.setChecked(True)
+        self.assertEqual(wizard.ready.nextId(), wizard.id_tmdb)
+        self.assertEqual(wizard.tmdb.nextId(), wizard.id_plex)
+        self.assertEqual(wizard.plex.nextId(), -1)
+        wizard.deleteLater()
+
+    def test_apply_first_run_advanced_writes_integrations(self):
+        from screencue.app import Settings
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "settings.ini"
+            window = Settings(self.app, path)
+            window.tick_timer.stop()
+            try:
+                wizard = FirstRunWizard(window)
+                wizard.house.url_edit.setText("discord.gg/hosts")
+                wizard.ready.advanced_check.setChecked(True)
+                wizard.tmdb.key_edit.setText("tmdb-test-key")
+                wizard.plex.url_edit.setText("http://192.168.1.5:32400")
+                wizard.plex.token_edit.setText("plex-token")
+                wizard.plex.start_enabled.setChecked(True)
+                apply_first_run_to_settings(window, wizard)
+                self.assertEqual(window.url_input.text(), "discord.gg/hosts")
+                self.assertEqual(window.tmdb_api_key(), "tmdb-test-key")
+                self.assertEqual(
+                    window.plex_config(),
+                    ("http://192.168.1.5:32400", "plex-token"),
+                )
+                self.assertTrue(window._plex_start_is_enabled())
+                self.assertTrue(window.plex_tray_action.isVisible())
+                wizard.deleteLater()
             finally:
                 window.cleanup()
 
