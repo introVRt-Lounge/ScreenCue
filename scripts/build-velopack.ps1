@@ -35,8 +35,8 @@ if (-not (Test-Path $python)) {
 Write-Host "Building ScreenCue $Version (Velopack-only release path)"
 
 if (-not $SkipPyInstaller) {
-    & $python @pythonArgs (Join-Path $RepoRoot "build_beta.py")
-    if ($LASTEXITCODE -ne 0) { throw "build_beta.py failed ($LASTEXITCODE)" }
+    & $python @pythonArgs (Join-Path $RepoRoot "tools\build_beta.py")
+    if ($LASTEXITCODE -ne 0) { throw "tools/build_beta.py failed ($LASTEXITCODE)" }
 }
 
 if (-not (Test-Path (Join-Path $rawDir "ScreenCue.exe"))) {

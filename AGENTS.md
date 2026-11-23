@@ -62,7 +62,9 @@ End-user install/update is **Velopack Setup.exe only** (`scripts/build-velopack.
 | `fix:` / `docs:` / `chore:` | No auto release - `workflow_dispatch` when users need a patch |
 | Catch-up / explicit | `gh workflow run release.yml -f version=X.Y.Z` or push `vX.Y.Z` |
 
-Bump [`app_version.py`](app_version.py) + [CHANGELOG.md](CHANGELOG.md) in the release PR when cutting an explicit version. Do **not** leave Latest stuck weeks behind `main` (tag-only without auto-bump is an anti-pattern).
+Bump [`screencue/app_version.py`](screencue/app_version.py) + [CHANGELOG.md](CHANGELOG.md) in the release PR when cutting an explicit version. Do **not** leave Latest stuck weeks behind `main` (tag-only without auto-bump is an anti-pattern).
+
+**Layout:** product code is under `screencue/` (`python -m screencue`). Do not dump new modules in the repo root.
 
 **Teemo / local apply:** never leave an interactive Setup dialog for a human to click. After `build-velopack.ps1`, run `scripts/install-local.ps1` (uses `Update.exe apply --silent` or `Setup.exe --silent`). Packaging icon: `packaging/ScreenCue.ico` (regenerate with `python packaging/make_icon.py`).
 
