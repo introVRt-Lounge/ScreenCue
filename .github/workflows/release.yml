@@ -137,7 +137,7 @@ jobs:
               $bump = $bumpKind
               if ($latest -eq "v0.0.0") {
                 # Prefer in-tree APP_VERSION for the first v* catch-up release.
-                $fromFile = (Select-String -Path app_version.py -Pattern 'APP_VERSION = "([^"]+)"').Matches.Groups[1].Value
+                $fromFile = (Select-String -Path screencue/app_version.py -Pattern 'APP_VERSION = "([^"]+)"').Matches.Groups[1].Value
                 if ($fromFile -match '^\d+\.\d+\.\d+$') {
                   $v = $fromFile
                 }
@@ -176,11 +176,11 @@ jobs:
           Write-Host "Release version $v @ $env:GITHUB_SHA (bump=$bump)"
           exit 0
 
-      - name: Sync app_version.py with release version
+      - name: Sync screencue/app_version.py with release version
         if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
-          $path = "app_version.py"
+          $path = "screencue/app_version.py"
           $text = Get-Content $path -Raw
           $text = [regex]::Replace($text, 'APP_VERSION = "[^"]+"', "APP_VERSION = `"${{ steps.ver.outputs.version }}`"")
           Set-Content -Path $path -Value $text -NoNewline

@@ -12,7 +12,7 @@ Operator guides: [OPERATOR.md](OPERATOR.md), [TMDB.md](TMDB.md), [PLEX.md](PLEX.
 { "ok": true, "version": "0.4.0" }
 ```
 
-`version` matches `APP_VERSION` in `app_version.py` (whatever is currently shipping).
+`version` matches `APP_VERSION` in `screencue/app_version.py` (whatever is currently shipping).
 
 ### `GET /v1/lineup`
 

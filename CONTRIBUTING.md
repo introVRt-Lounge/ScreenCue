@@ -17,6 +17,7 @@ Private for now; **all `introVRt-Lounge` org members** should have write access 
 2. Canonical checkout on Ariabel’s PC: `C:\Users\Ariabel\Documents\coding\ScreenCue` (under Documents so FreeFileSync mirrors source to `E:\Documents backup (do not use)` — note `*.git/` is excluded from that mirror; GitHub holds git history).
 3. `py -3 -m venv .venv` → `pip install -r requirements.txt`
 4. `copy settings.example.ini settings.ini` (gitignored)
+5. Run: `python -m screencue` (runtime code is under `screencue/`)
 
 ## Workflow
 
@@ -33,10 +34,10 @@ Solo maintainer direct-to-`main` is allowed for tiny docs/typos; for everything 
 Windows (with venv) - smoke scripts as needed for the change:
 
 ```bat
-.venv\Scripts\python.exe check_foundation.py
-.venv\Scripts\python.exe check_branding.py
-.venv\Scripts\python.exe check_animations.py
-.venv\Scripts\python.exe -m unittest discover -s . -p "test_*.py" -v
+.venv\Scripts\python.exe checks\check_foundation.py
+.venv\Scripts\python.exe checks\check_branding.py
+.venv\Scripts\python.exe checks\check_animations.py
+.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 CI (Linux): `python -m compileall`, gitleaks, Semgrep OWASP, `pip-audit` on `requirements.txt`. Behaviour claims still need the relevant `check_*.py` / unittest on Windows before "done".
