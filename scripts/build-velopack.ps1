@@ -17,7 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not $Version) {
-    $Version = (& (Join-Path $RepoRoot ".venv\Scripts\python.exe") -c "from app_version import APP_VERSION; print(APP_VERSION)").Trim()
+    $Version = (& (Join-Path $RepoRoot ".venv\Scripts\python.exe") -c "from screencue.app_version import APP_VERSION; print(APP_VERSION)").Trim()
     if (-not $Version) { throw "Could not resolve APP_VERSION" }
 }
 
