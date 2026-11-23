@@ -34,7 +34,7 @@ Ship train (perfect-github Tier D):
 
 Assets: Velopack `Setup.exe` + update packages only. Local Teemo apply: `scripts/build-velopack.ps1` then `scripts/install-local.ps1` (silent - never leave a Setup dialog for a human).
 
-Version source: [`app_version.py`](app_version.py). History: [CHANGELOG.md](CHANGELOG.md).
+Version source: [`screencue/app_version.py`](screencue/app_version.py). History: [CHANGELOG.md](CHANGELOG.md).
 
 ## First run
 
@@ -85,8 +85,10 @@ Walkthrough: [docs/OPERATOR.md](docs/OPERATOR.md). Public readiness: [docs/PUBLI
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python app.py
+python -m screencue
 ```
+
+Layout: runtime code lives in `screencue/`; tests in `tests/`; smoke scripts in `checks/`; one-off build helpers in `tools/`.
 
 Regenerate packaging logo: `python packaging/make_icon.py` → `packaging/ScreenCue.ico` + `assets/screencue-mark.png`.
 
