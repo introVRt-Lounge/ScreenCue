@@ -33,7 +33,7 @@ Operator uploads the social PNG in **Settings → General → Social preview** (
 
 ## First run
 
-Fresh `%LOCALAPPDATA%\ScreenCue` profiles open a short wizard: house URL + brand graphics with live previews. Existing installs (non-empty `settings.ini`) skip it and keep lounge art if they never set `content/brand_preset`.
+Fresh `%LOCALAPPDATA%\ScreenCue` profiles open a setup wizard: house URL, brand graphics (default / introVRt / upload / image URL), optional Advanced TMDB + Plex key walkthroughs, then tray-ready Finish (click tray = Start). Existing installs (non-empty `settings.ini`) skip it and keep lounge art if they never set `content/brand_preset`. Font picker is not part of first-run (bundled Oxanium).
 
 ## Flip-public kill criteria
 
