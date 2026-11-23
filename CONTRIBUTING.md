@@ -42,6 +42,11 @@ Windows (with venv) - smoke scripts as needed for the change:
 
 CI (Linux): `python -m compileall`, gitleaks, Semgrep OWASP, `pip-audit` on `requirements.txt`. Behaviour claims still need the relevant `check_*.py` / unittest on Windows before "done".
 
+## Branding assets
+
+- Product mark / tray / Setup icon: `assets/screencue-mark.png` (regenerate with `python packaging/make_icon.py` → also writes `packaging/ScreenCue.ico`).
+- README cinema-preview GIFs: `python tools/export_readme_demos.py` (optional `pip install pillow`; not a runtime dependency).
+
 Docs: start at [docs/README.md](docs/README.md); operators use [docs/OPERATOR.md](docs/OPERATOR.md).
 ## Commits
 

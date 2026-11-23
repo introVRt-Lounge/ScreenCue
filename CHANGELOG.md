@@ -11,11 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First-run FUE: logo from upload or image URL; optional Advanced pages that walk through TMDB API key and Plex URL/token setup.
 - Tray: single-click Starts (or Restarts) the house clock; double-click opens Settings; right-click **Start when Plex plays** when Plex is configured.
+- README cinema-preview GIFs (`assets/demo-cinema-*.gif`) exported from the real Settings placement preview; `tools/export_readme_demos.py` regenerates them.
 
 ### Changed
 
+- Tray / window / Setup icon load `assets/screencue-mark.png` (same mark as the README hero) via `branding.load_screencue_tile`.
+- First-run Finish leaves ScreenCue in the tray (balloon tip) and no longer re-opens Settings immediately after.
 - Repo layout: runtime code under `screencue/` (`python -m screencue`); tests in `tests/`; smoke scripts in `checks/`; one-off helpers in `tools/`.
-- First-run Finish leaves ScreenCue in the tray (balloon tip) instead of parking on Tonight Settings.
 
 ## [0.4.0] - 2026-11-23
 

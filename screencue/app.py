@@ -13,6 +13,7 @@ from .branding import (
     DEFAULT_HOUSE_URL_PLACEHOLDER,
     brand_mark,
     compose,
+    load_screencue_tile,
     normalize_brand_preset,
     tight_image,
     anchored_rect,
@@ -83,23 +84,8 @@ class _UpdateCheckWorker(QThread):
 
 
 def app_icon():
-    """Branded tray/window glyph - cyan/magenta Lounge cue, not a purple M."""
-    pixmap = QPixmap(64, 64)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setBrush(QColor('#1a1d24'))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawRoundedRect(2, 2, 60, 60, 14, 14)
-    painter.setBrush(QColor('#65e5ff'))
-    painter.drawRoundedRect(10, 10, 28, 44, 8, 8)
-    painter.setBrush(QColor('#ff4fd8'))
-    painter.drawRoundedRect(26, 18, 28, 36, 8, 8)
-    painter.setPen(QColor('white'))
-    painter.setFont(QFont('Segoe UI', 22, QFont.Weight.Bold))
-    painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, 'S')
-    painter.end()
-    return QIcon(pixmap)
+    """Tray/window icon - same assets/screencue-mark.png as the README logo."""
+    return QIcon(load_screencue_tile(64))
 
 
 class Overlay(QWidget):
@@ -1598,14 +1584,18 @@ def main():
         app.setStyle(fusion)
     app.setApplicationName('ScreenCue')
     app.setApplicationVersion(APP_VERSION)
+    app.setWindowIcon(app_icon())
     app.setQuitOnLastWindowClosed(False)
     if len(sys.argv) > 1 and sys.argv[1] == '--package-check':
         from .packaged_checks import run_package_checks
         return run_package_checks(app, sys.argv[2:])
     settings = Settings(app)
+    show_settings = True
     if settings._pending_first_run:
-        run_first_run(settings)
-    settings.show()
+        # Accepted FUE already hid to tray; cancelled still opens Settings.
+        show_settings = not run_first_run(settings)
+    if show_settings:
+        settings.show()
     return app.exec()
 
 
