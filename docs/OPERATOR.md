@@ -5,15 +5,15 @@ Windows only. Settings stay on this PC under `%LOCALAPPDATA%\ScreenCue` (never c
 ## First night
 
 1. Install **Velopack Setup.exe** from [Releases](https://github.com/introVRt-Lounge/ScreenCue/releases) (or silent apply via `scripts/install-local.ps1` on Teemo).
-2. On a **fresh** profile, complete the first-run wizard (house URL + brand graphics). Existing installs skip it.
-3. Open **Settings** from the tray (double-click the tray icon) if it is not already open.
+2. On a **fresh** profile, complete the first-run wizard (house URL, brand upload or logo image URL, optional Advanced TMDB/Plex). Existing installs skip it. Finish leaves ScreenCue in the tray.
+3. **Click** the tray icon to **Start** the house clock (or Restart if already running). **Double-click** (or right-click → Settings) for the Settings window.
 4. **Tonight**
    - House: Discord / invite URL (placeholder `discord.gg/your-invite`). Brand: ScreenCue default, introVRt preset, or custom upload on Logo pages.
    - Lineup: add films (drag to reorder). Optional **TMDB** / **Plex** fill - see [TMDB.md](TMDB.md), [PLEX.md](PLEX.md).
    - Announcement: heading, timing before first film ends, enable checkbox, accent color.
    - Run: **Start** begins the house clock. **Pause** / **Reset** / **Test both overlays** as needed.
 5. **Logo** and **Announcement** pages: artwork, Interval / On screen, opacity/size, **Corners** (visual map), Placement mode, margins, animation. Left cinema preview shows placement (including Sequence / Random).
-6. **Config**: TMDB key, Plex URL/token, lineup API bind, optional **Start house clock when Plex movie plays** (also on Tonight).
+6. **Config**: TMDB key, Plex URL/token, lineup API bind, optional **Start house clock when Plex movie plays** (also on Tonight; also a checkable tray menu item when Plex is configured).
 7. Close Settings - ScreenCue stays in the tray. **Quit** only from the tray menu.
 
 ## What Start means
