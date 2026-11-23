@@ -296,9 +296,12 @@ class PlacementPreview(QFrame):
         self._clock += self._timer.interval() / 1000.0
         self.refresh()
 
-    def refresh(self):
-        width = max(220, self.canvas.width() or 400)
-        height = max(160, self.canvas.height() or 280)
+    def render_frame(self, width: int = 640, height: int = 360, clock: float | None = None) -> QPixmap:
+        """Render one cinema-preview frame (for UI refresh and README GIF export)."""
+        width = max(220, int(width))
+        height = max(160, int(height))
+        if clock is not None:
+            self._clock = max(0.0, float(clock))
 
         stage = QPixmap(width, height)
         stage.fill(QColor("#050608"))
@@ -348,4 +351,9 @@ class PlacementPreview(QFrame):
         painter.fillPath(path, vignette)
 
         painter.end()
-        self.canvas.setPixmap(stage)
+        return stage
+
+    def refresh(self):
+        width = max(220, self.canvas.width() or 400)
+        height = max(160, self.canvas.height() or 280)
+        self.canvas.setPixmap(self.render_frame(width, height))

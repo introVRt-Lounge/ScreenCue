@@ -7,6 +7,7 @@ from PySide6.QtGui import QImage, QPainter, QPixmap, QColor, QFont, QFontMetrics
 from PySide6.QtSvg import QSvgRenderer
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
+SCREENCUE_MARK_PATH = ASSETS / 'screencue-mark.png'
 
 # Product defaults for public / non-lounge installs.
 DEFAULT_HOUSE_URL = ''
@@ -15,6 +16,57 @@ DEFAULT_BRAND_PRESET = 'screencue'
 BRAND_PRESET_SCREENCUE = 'screencue'
 BRAND_PRESET_INTROVRT = 'introvrt'
 INTROVRT_HOUSE_URL = 'tiny.cc/introVRt'
+
+
+def paint_screencue_tile(size: int) -> QPixmap:
+    """Square ScreenCue mark tile - same art as README / packaging ICO / tray."""
+    size = max(16, int(size))
+    pix = QPixmap(size, size)
+    pix.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    margin = max(1, size // 16)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor('#1a1d24'))
+    painter.drawRoundedRect(margin, margin, size - 2 * margin, size - 2 * margin, size // 5, size // 5)
+    bar_w = int(size * 0.28)
+    bar_h = int(size * 0.55)
+    radius = max(2, size // 14)
+    cyan_x = int(size * 0.22)
+    cyan_y = int(size * 0.22)
+    painter.setBrush(QColor('#65e5ff'))
+    painter.drawRoundedRect(cyan_x, cyan_y, bar_w, bar_h, radius, radius)
+    painter.setBrush(QColor('#ff4fd8'))
+    painter.drawRoundedRect(
+        cyan_x + int(bar_w * 0.45),
+        cyan_y + int(size * 0.08),
+        bar_w,
+        int(bar_h * 0.85),
+        radius,
+        radius,
+    )
+    painter.setPen(QColor('white'))
+    font_size = max(8, int(size * 0.42))
+    painter.setFont(QFont('Segoe UI', font_size, QFont.Weight.Bold))
+    painter.drawText(QRectF(0, 0, size, size), int(Qt.AlignmentFlag.AlignCenter), 'S')
+    painter.end()
+    return pix
+
+
+def load_screencue_tile(size: int = 256) -> QPixmap:
+    """Prefer committed assets/screencue-mark.png so README logo === app icon."""
+    if SCREENCUE_MARK_PATH.is_file():
+        pix = QPixmap(str(SCREENCUE_MARK_PATH))
+        if not pix.isNull():
+            if pix.width() != size or pix.height() != size:
+                return pix.scaled(
+                    size,
+                    size,
+                    Qt.AspectRatioMode.IgnoreAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            return pix
+    return paint_screencue_tile(size)
 
 
 def tight_image(image):
@@ -50,23 +102,9 @@ def wordmark():
 
 
 def screencue_mark():
-    """Neutral product header - no lounge lettering. Safe default for other hosts."""
-    canvas = QImage(640, 220, QImage.Format.Format_ARGB32)
-    canvas.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(canvas)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor('#1a1d24'))
-    painter.drawRoundedRect(40, 36, 120, 120, 28, 28)
-    painter.setBrush(QColor('#65e5ff'))
-    painter.drawRoundedRect(56, 52, 56, 88, 14, 14)
-    painter.setBrush(QColor('#ff4fd8'))
-    painter.drawRoundedRect(88, 68, 56, 72, 14, 14)
-    painter.setPen(QColor('white'))
-    painter.setFont(QFont('Segoe UI', 42, QFont.Weight.Bold))
-    painter.drawText(QRectF(40, 36, 120, 120), int(Qt.AlignmentFlag.AlignCenter), 'S')
-    painter.end()
-    mark = tight_image(canvas)
+    """Neutral product header - square mark tile + ScreenCue word. Safe default for other hosts."""
+    tile = load_screencue_tile(120).toImage()
+    mark = tight_image(tile)
     label = tight_image(overlay_text('ScreenCue', 72, 520, color='white'))
     width = max(mark.width(), label.width())
     height = mark.height() + 18 + label.height()

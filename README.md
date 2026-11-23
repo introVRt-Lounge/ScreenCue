@@ -4,8 +4,10 @@
 [![Release](https://img.shields.io/github/v/release/introVRt-Lounge/ScreenCue?include_prereleases&label=release)](https://github.com/introVRt-Lounge/ScreenCue/releases/latest)
 
 <p align="center">
-  <img src="assets/screencue-mark.png" alt="ScreenCue logo" width="128" height="128" />
+  <img src="assets/screencue-mark.png" alt="ScreenCue logo - cyan and magenta cue mark with an S" width="128" height="128" />
 </p>
+
+<p align="center"><strong>ScreenCue</strong> - the mark above is the product logo <em>and</em> the Windows tray / window / Setup icon.</p>
 
 Windows overlays for VR movie nights and Bigscreen hosts: a quiet house logo + invite URL, and an UP NEXT / announcement card. Created by [introVRt Lounge](https://www.introvrtlounge.com/); built so **any** host group can use their own brand.
 
@@ -15,11 +17,53 @@ Not a Bigscreen detector - you Start when the house is ready, or optionally let 
 
 1. Open **[Latest Release](https://github.com/introVRt-Lounge/ScreenCue/releases/latest)**.
 2. Download **ScreenCue Setup.exe** (Velopack). That is the only supported install/update path (no ZIP).
-3. Run Setup. ScreenCue lands in the system tray; Settings open on first launch.
+3. Run Setup. ScreenCue lands in the system tray (same logo as above). Fresh profiles open a short setup wizard; Finish leaves you in the tray.
 
 Settings live under `%LOCALAPPDATA%\ScreenCue`. Closing Settings leaves ScreenCue in the tray; quit from the tray menu.
 
+- **Click** the tray icon → Start (or Restart) the house clock  
+- **Double-click** → Settings  
+- **Right-click** → menu (including **Start when Plex plays** when Plex is configured)
+
 In-app updates use the same Velopack channel as GitHub Releases.
+
+## What it looks like
+
+The Settings window includes a live **cinema-house preview** of your overlays on a stage plate - the same demos these GIFs are exported from.
+
+Logo overlay animating in the cinema preview (Tonight / Logo pages):
+
+![Cinema preview - logo animation](assets/demo-cinema-logo.gif)
+
+Placement sequence hopping corners (what Sequence / Random demos look like):
+
+![Cinema preview - placement sequence](assets/demo-cinema-placement.gif)
+
+Static overlay cards (what guests see on the VR screen):
+
+| Logo card | UP NEXT card |
+|-----------|--------------|
+| ![Logo overlay](assets/preview-logo-screencue.png) | ![UP NEXT overlay](assets/preview-up-next-screencue.png) |
+
+## First run
+
+On a fresh profile, ScreenCue opens a setup wizard:
+
+1. Your house Discord / invite / short URL (text on the overlay)
+2. Brand graphics - ScreenCue default mark, introVRt preset, **upload**, or **logo image URL** (live preview)
+3. Optional Advanced: guided TMDB API key + Plex URL/token (skip anytime; Config still works later)
+4. Finish → ScreenCue stays in the **system tray**. Click the tray icon to Start.
+
+Existing lounge installs keep their settings and skip the wizard.
+
+## First night
+
+1. Finish first-run (or open Settings from the tray).
+2. **Tonight** - lineup, announcement timing, **Start** (or click the tray).
+3. **Logo** / **Announcement** - artwork, timers, corners, placement; cinema preview on the left.
+4. Optional: TMDB, Plex - see docs below.
+
+Walkthrough: [docs/OPERATOR.md](docs/OPERATOR.md). Public readiness: [docs/PUBLIC.md](docs/PUBLIC.md).
 
 ## Releases (maintainers)
 
@@ -35,36 +79,6 @@ Ship train (perfect-github Tier D):
 Assets: Velopack `Setup.exe` + update packages only. Local Teemo apply: `scripts/build-velopack.ps1` then `scripts/install-local.ps1` (silent - never leave a Setup dialog for a human).
 
 Version source: [`screencue/app_version.py`](screencue/app_version.py). History: [CHANGELOG.md](CHANGELOG.md).
-
-## First run
-
-On a fresh profile, ScreenCue opens a setup wizard:
-
-1. Your house Discord / invite / short URL (text on the overlay)
-2. Brand graphics - ScreenCue default, introVRt preset, **upload**, or **logo image URL** (live preview)
-3. Optional Advanced: guided TMDB API key + Plex URL/token (skip anytime; Config still works later)
-4. Finish → ScreenCue stays in the **system tray**. **Click** the tray icon to Start the house clock; **double-click** for Settings.
-
-Existing lounge installs keep their settings and skip the wizard.
-
-## Overlays
-
-Default ScreenCue mark (cyan / magenta cue + invite placeholder):
-
-![Logo overlay preview](assets/preview-logo-screencue.png)
-
-UP NEXT card (heading, title, signature + invite):
-
-![UP NEXT overlay preview](assets/preview-up-next-screencue.png)
-
-## First night
-
-1. Finish first-run (or open Settings from the tray).
-2. **Tonight** - lineup, announcement timing, **Start**.
-3. **Logo** / **Announcement** - artwork, timers, corners, placement; preview on the left.
-4. Optional: TMDB, Plex - see docs below.
-
-Walkthrough: [docs/OPERATOR.md](docs/OPERATOR.md). Public readiness: [docs/PUBLIC.md](docs/PUBLIC.md).
 
 ## Docs
 
@@ -91,6 +105,16 @@ python -m screencue
 
 Layout: runtime code lives in `screencue/`; tests in `tests/`; smoke scripts in `checks/`; one-off build helpers in `tools/`.
 
-Regenerate packaging logo: `python packaging/make_icon.py` → `packaging/ScreenCue.ico` + `assets/screencue-mark.png`.
+Regenerate packaging logo + README mark (same paint path as the tray icon):
+
+```powershell
+python packaging/make_icon.py
+```
+
+Regenerate cinema-preview GIFs for this README (needs Pillow once: `pip install pillow`):
+
+```powershell
+python tools/export_readme_demos.py
+```
 
 License: [LICENSE](LICENSE) (MIT).
