@@ -15,7 +15,7 @@
 | Dependabot | Version updates + security updates; auto-merge on green `ci` via `dependabot-auto-merge.yml` |
 | Social preview | Asset [`.github/social-preview.png`](.github/social-preview.png) (1280×640). **Operator must Upload** in Settings → General → Social preview |
 | Path to public | Prep [#58](https://github.com/introVRt-Lounge/ScreenCue/issues/58); post-flip [#59](https://github.com/introVRt-Lounge/ScreenCue/issues/59); product checklist [docs/PUBLIC.md](docs/PUBLIC.md) |
-| Releases | Tag-gated (`v*`) Velopack Setup.exe via `.github/workflows/release.yml` - no ZIP dual path |
+| Releases | Velopack Setup.exe via `.github/workflows/release.yml`: auto major/minor on `main` (`feat`/breaking), `workflow_dispatch` for patch/explicit, optional `v*` tags. No ZIP dual path. Icon: `packaging/ScreenCue.ico` |
 
 ## Perfect-github map
 

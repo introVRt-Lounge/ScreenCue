@@ -1,23 +1,28 @@
 name: Release
 
-# Tag-gated: push v1.2.3 (or workflow_dispatch with version input).
-# Single installer path: Velopack Setup.exe + update packages only.
+# Ship train (perfect-github Tier D / #72 / #77):
+# - push to main: auto-release only for conventional major/minor (breaking / feat)
+# - patch-level merges (fix, docs, chore, ops, …): no auto release
+# - workflow_dispatch: on-demand patch (or explicit version); always ships
+# - optional v* tags still publish
 on:
   push:
+    branches: [main]
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       version:
-        description: "Semver without leading v (e.g. 0.1.1). Creates tag v{version} assets."
-        required: true
+        description: "Optional semver without leading v. Empty = bump patch (on-demand)."
+        required: false
         type: string
+        default: ""
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-tags
+  group: release-ship
   cancel-in-progress: false
 
 env:
@@ -29,6 +34,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -41,20 +48,127 @@ jobs:
       - name: Resolve version
         id: ver
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $v = "${{ inputs.version }}".TrimStart('v')
-          } else {
+          $ErrorActionPreference = "Stop"
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+
+          $eventName = "${{ github.event_name }}"
+          $refType = "${{ github.ref_type }}"
+
+          $tagsHere = @(git tag --points-at "$env:GITHUB_SHA" --list "v*")
+          if ($tagsHere.Count -gt 0) {
+            Write-Host "Commit already tagged: $($tagsHere -join ', '). Skipping release."
+            "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            $ErrorActionPreference = $prevEap
+            exit 0
+          }
+
+          git fetch --tags --force origin 2>&1 | Out-Host
+          # Prefer v* semver tags; ignore legacy unprefixed tags like 0.1.1-beta.
+          $latest = git tag -l "v*" --sort=-v:refname | Select-Object -First 1
+          if (-not $latest) { $latest = "v0.0.0" }
+
+          function Get-BumpKind {
+            param([string]$RangeFrom)
+            $raw = git log "$RangeFrom..HEAD" --format="%s%n%b%n---" 2>$null
+            if (-not $raw) { return "none" }
+            $text = ($raw | Out-String)
+            $kind = "none"
+            foreach ($block in ($text -split "(?m)^---\s*$")) {
+              if ([string]::IsNullOrWhiteSpace($block)) { continue }
+              $lines = @($block -split "`n" | ForEach-Object { $_.TrimEnd() })
+              $subject = ($lines | Where-Object { $_.Trim() -ne "" } | Select-Object -First 1)
+              if (-not $subject) { continue }
+              $body = ($lines | Select-Object -Skip 1) -join "`n"
+              if ($subject -match '^[a-z]+(\([^)]+\))?!:' -or $body -match '(?m)^BREAKING CHANGE:') {
+                return "major"
+              }
+              if ($subject -match '^feat(\(|:|!)') {
+                $kind = "minor"
+              }
+              elseif ($kind -eq "none" -and $subject -match '^(fix|perf)(\(|:|!)') {
+                $kind = "patch"
+              }
+            }
+            return $kind
+          }
+
+          function Bump-Semver {
+            param([string]$Tag, [ValidateSet("major","minor","patch")][string]$Kind)
+            $parts = $Tag.TrimStart('v').Split('.')
+            if ($parts.Count -lt 3) { throw "Latest tag '$Tag' is not semver X.Y.Z" }
+            $maj = [int]$parts[0]; $min = [int]$parts[1]; $pat = [int]$parts[2]
+            switch ($Kind) {
+              "major" { $maj++; $min = 0; $pat = 0 }
+              "minor" { $min++; $pat = 0 }
+              "patch" { $pat++ }
+            }
+            return "$maj.$min.$pat"
+          }
+
+          $v = $null
+          $bump = $null
+
+          if ($eventName -eq "workflow_dispatch") {
+            $raw = "${{ inputs.version }}".Trim()
+            if ($raw) {
+              $v = $raw.TrimStart('v')
+              $bump = "explicit"
+            }
+            else {
+              $bump = "patch"
+              $v = Bump-Semver -Tag $latest -Kind patch
+              Write-Host "On-demand patch: $latest -> v$v"
+            }
+          }
+          elseif ($refType -eq "tag") {
             $v = "${{ github.ref_name }}".TrimStart('v')
+            $bump = "tag"
           }
+          else {
+            if ($latest -eq "v0.0.0") {
+              $bumpKind = "minor"
+            }
+            else {
+              $bumpKind = Get-BumpKind -RangeFrom $latest
+            }
+            Write-Host "Conventional bump since $latest : $bumpKind"
+            if ($bumpKind -eq "major" -or $bumpKind -eq "minor") {
+              $bump = $bumpKind
+              $v = if ($latest -eq "v0.0.0") { "0.1.0" } else { Bump-Semver -Tag $latest -Kind $bumpKind }
+              Write-Host "Auto-release $bump : $latest -> v$v"
+            }
+            else {
+              Write-Host "Patch-level or non-releasable commits only. Skipping auto-release (use workflow_dispatch for a patch)."
+              "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              $ErrorActionPreference = $prevEap
+              exit 0
+            }
+          }
+
           if ($v -notmatch '^\d+\.\d+\.\d+$') {
-            throw "Version must look like 0.1.1 (got '$v')"
+            throw "Version must look like 0.4.0 (got '$v')"
           }
+
+          git rev-parse -q --verify "refs/tags/v$v" 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            throw "Tag v$v already exists but does not point at this commit. Abort."
+          }
+
+          $ErrorActionPreference = $prevEap
+          "skip=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "tag=v$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Release version $v"
+          "bump=$bump" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prev_tag=$latest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Release version $v @ $env:GITHUB_SHA (bump=$bump)"
+          exit 0
 
-      - name: Sync app_version.py with tag
+      - name: Sync app_version.py with release version
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
           $path = "app_version.py"
@@ -63,6 +177,7 @@ jobs:
           Set-Content -Path $path -Value $text -NoNewline
 
       - name: Install Python deps
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
@@ -70,6 +185,7 @@ jobs:
           pip install pyinstaller
 
       - name: Create venv for build script path
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
           python -m venv .venv
@@ -77,10 +193,12 @@ jobs:
           .\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller
 
       - name: Install vpk
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: dotnet tool install -g vpk --version ${{ env.VELOPACK_VERSION }}
 
       - name: Download previous Velopack release (delta baseline)
+        if: steps.ver.outputs.skip != 'true'
         continue-on-error: true
         shell: pwsh
         run: |
@@ -89,16 +207,71 @@ jobs:
             --token "${{ secrets.GITHUB_TOKEN }}" `
             --outputDir artifacts/velopack
 
+      - name: Write release notes
+        if: steps.ver.outputs.skip != 'true'
+        id: notes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $ver = "${{ steps.ver.outputs.version }}"
+          $prev = "${{ steps.ver.outputs.prev_tag }}"
+          $path = "artifacts/release-notes.md"
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          $lines = New-Object System.Collections.Generic.List[string]
+          $lines.Add("## ScreenCue $tag")
+          $lines.Add("")
+          # Prefer CHANGELOG section when present.
+          $cl = Get-Content CHANGELOG.md -Raw -ErrorAction SilentlyContinue
+          $extracted = $false
+          if ($cl) {
+            $pattern = "(?ms)^## \[$([regex]::Escape($ver))\].*?(?=^## \[|\z)"
+            $m = [regex]::Match($cl, $pattern)
+            if ($m.Success) {
+              $body = ($m.Value -split "`n" | Select-Object -Skip 1) -join "`n"
+              $body = $body.Trim()
+              if ($body) {
+                $lines.Add($body)
+                $lines.Add("")
+                $extracted = $true
+              }
+            }
+          }
+          if (-not $extracted) {
+            if ($prev -and $prev -ne "v0.0.0") {
+              $lines.Add("Changes since ``$prev``:")
+              $lines.Add("")
+              $subjects = @(git log "$prev..HEAD" --pretty=format:"- %s")
+              if ($subjects.Count -eq 0) {
+                $lines.Add("- Maintenance release.")
+              }
+              else {
+                foreach ($s in $subjects) { $lines.Add($s) }
+              }
+            }
+            else {
+              $lines.Add("- Catch-up packaged release after the Velopack ship train.")
+            }
+            $lines.Add("")
+          }
+          $lines.Add("Install: download **ScreenCue-win-Setup.exe** (or the Setup.exe asset) from below. That is the only supported path.")
+          ($lines -join "`n") + "`n" | Set-Content -Path $path -Encoding utf8
+          Get-Content $path | Write-Host
+          "path=$path" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Publish + Velopack pack
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
           .\scripts\build-velopack.ps1 `
             -Version "${{ steps.ver.outputs.version }}" `
             -PackId "${{ env.PACK_ID }}" `
             -VpkVersion "${{ env.VELOPACK_VERSION }}" `
+            -ReleaseNotesPath "${{ steps.notes.outputs.path }}" `
             -SkipToolInstall
 
       - name: Upload Velopack artifact
+        if: steps.ver.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ScreenCue-Setup
@@ -106,6 +279,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release (Velopack)
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
           vpk upload github `
@@ -114,4 +288,15 @@ jobs:
             --outputDir artifacts/velopack `
             --tag ${{ steps.ver.outputs.tag }} `
             --releaseName "ScreenCue ${{ steps.ver.outputs.tag }}" `
+            --targetCommitish ${{ github.sha }} `
             --publish
+
+      - name: Set GitHub release body
+        if: steps.ver.outputs.skip != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "${{ steps.ver.outputs.tag }}" `
+            --repo "${{ github.repository }}" `
+            --notes-file "${{ steps.notes.outputs.path }}"

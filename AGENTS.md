@@ -52,9 +52,19 @@ If the operator describes substantive work but no issue exists, **create the iss
 
 ## Releases
 
-End-user install/update is **Velopack Setup.exe only** (`scripts/build-velopack.ps1`, tag-gated `v*` workflow). Do not reintroduce a ZIP release path.
+End-user install/update is **Velopack Setup.exe only** (`scripts/build-velopack.ps1`, `.github/workflows/release.yml`). Do not reintroduce a ZIP release path.
 
-**Teemo / local apply:** never leave an interactive Setup dialog for a human to click. After `build-velopack.ps1`, run `scripts/install-local.ps1` (uses `Update.exe apply --silent` or `Setup.exe --silent`).
+**Ship train (mandatory after feat/breaking lands on main):**
+
+| Signal on `main` | Action |
+|------------------|--------|
+| `feat:` / `BREAKING CHANGE` / `type!:` | Auto GitHub Release (minor/major) via `release.yml` |
+| `fix:` / `docs:` / `chore:` | No auto release - `workflow_dispatch` when users need a patch |
+| Catch-up / explicit | `gh workflow run release.yml -f version=X.Y.Z` or push `vX.Y.Z` |
+
+Bump [`app_version.py`](app_version.py) + [CHANGELOG.md](CHANGELOG.md) in the release PR when cutting an explicit version. Do **not** leave Latest stuck weeks behind `main` (tag-only without auto-bump is an anti-pattern).
+
+**Teemo / local apply:** never leave an interactive Setup dialog for a human to click. After `build-velopack.ps1`, run `scripts/install-local.ps1` (uses `Update.exe apply --silent` or `Setup.exe --silent`). Packaging icon: `packaging/ScreenCue.ico` (regenerate with `python packaging/make_icon.py`).
 
 ## Definition of done
 

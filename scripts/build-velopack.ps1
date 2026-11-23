@@ -8,6 +8,8 @@ param(
     [string]$PackId = "ScreenCue",
     [string]$VpkVersion = "1.2.161",
     [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path,
+    [string]$ReleaseNotesPath = "",
+    [string]$IconPath = "",
     [switch]$SkipToolInstall,
     [switch]$SkipPyInstaller
 )
@@ -54,17 +56,36 @@ if (-not $SkipToolInstall) {
     }
 }
 
-Write-Host "Velopack pack $PackId $Version"
-vpk pack `
-    --packId $PackId `
-    --packVersion $Version `
-    --packDir $publishDir `
-    --mainExe ScreenCue.exe `
-    --packTitle "ScreenCue" `
-    --packAuthors "introVRt Lounge" `
-    --runtime win-x64 `
-    --noPortable `
-    --outputDir $velopackOut
+if (-not $IconPath) {
+    $IconPath = Join-Path $RepoRoot "packaging\ScreenCue.ico"
+}
+if (-not (Test-Path $IconPath)) {
+    Write-Host "Generating ScreenCue.ico"
+    & $python @pythonArgs (Join-Path $RepoRoot "packaging\make_icon.py")
+    if ($LASTEXITCODE -ne 0) { throw "make_icon.py failed ($LASTEXITCODE)" }
+}
+if (-not (Test-Path $IconPath)) {
+    throw "Missing icon: $IconPath"
+}
+
+Write-Host "Velopack pack $PackId $Version (icon=$IconPath)"
+$packArgs = @(
+    "pack",
+    "--packId", $PackId,
+    "--packVersion", $Version,
+    "--packDir", $publishDir,
+    "--mainExe", "ScreenCue.exe",
+    "--packTitle", "ScreenCue",
+    "--packAuthors", "introVRt Lounge",
+    "--runtime", "win-x64",
+    "--noPortable",
+    "--icon", $IconPath,
+    "--outputDir", $velopackOut
+)
+if ($ReleaseNotesPath -and (Test-Path $ReleaseNotesPath)) {
+    $packArgs += @("--releaseNotes", $ReleaseNotesPath)
+}
+& vpk @packArgs
 
 if ($LASTEXITCODE -ne 0) { throw "vpk pack failed ($LASTEXITCODE)" }
 
