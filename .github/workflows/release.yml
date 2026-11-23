@@ -129,16 +129,25 @@ jobs:
             $bump = "tag"
           }
           else {
-            if ($latest -eq "v0.0.0") {
-              $bumpKind = "minor"
-            }
-            else {
-              $bumpKind = Get-BumpKind -RangeFrom $latest
-            }
-            Write-Host "Conventional bump since $latest : $bumpKind"
+            # Never force a release just because no v* tags exist (that minted v0.1.0 on a chore).
+            $rangeFrom = if ($latest -eq "v0.0.0") { "$(git rev-list --max-parents=0 HEAD)" } else { $latest }
+            $bumpKind = Get-BumpKind -RangeFrom $rangeFrom
+            Write-Host "Conventional bump since $latest ($rangeFrom) : $bumpKind"
             if ($bumpKind -eq "major" -or $bumpKind -eq "minor") {
               $bump = $bumpKind
-              $v = if ($latest -eq "v0.0.0") { "0.1.0" } else { Bump-Semver -Tag $latest -Kind $bumpKind }
+              if ($latest -eq "v0.0.0") {
+                # Prefer in-tree APP_VERSION for the first v* catch-up release.
+                $fromFile = (Select-String -Path app_version.py -Pattern 'APP_VERSION = "([^"]+)"').Matches.Groups[1].Value
+                if ($fromFile -match '^\d+\.\d+\.\d+$') {
+                  $v = $fromFile
+                }
+                else {
+                  $v = "0.1.0"
+                }
+              }
+              else {
+                $v = Bump-Semver -Tag $latest -Kind $bumpKind
+              }
               Write-Host "Auto-release $bump : $latest -> v$v"
             }
             else {
