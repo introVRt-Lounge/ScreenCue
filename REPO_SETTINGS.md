@@ -4,7 +4,7 @@
 |------|--------|
 | Org / repo | `introVRt-Lounge/ScreenCue` |
 | Visibility | **Private** until explicit **1.0** public flip |
-| Identity lane | Ariabel / introVRt Lounge (**not** Michele-exe) |
+| Identity lane | introVRt Lounge / Ariabel |
 | Default branch | `main` |
 | License | MIT |
 | Org `default_repository_permission` | `none` — members do **not** auto-see private repos; collaborators are granted explicitly on this repo |

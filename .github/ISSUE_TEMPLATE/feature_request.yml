@@ -17,10 +17,3 @@ body:
       description: Desired behaviour; keep overlays quiet and non-distracting.
     validations:
       required: true
-  - type: checkboxes
-    id: identity
-    attributes:
-      label: Identity
-      options:
-        - label: This is introVRt Lounge / Ariabel-lane work (not Michele-exe / Hangul)
-          required: true

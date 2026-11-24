@@ -17,7 +17,7 @@
 # This workflow only exists on the default branch — its bootstrap PR will not
 # exercise it. First real run is the next Dependabot PR after this lands on main.
 #
-# Reference: Michele-exe/hangul (2026-10-08). Skill: perfect-github-setup-and-operation.
+# Skill: perfect-github-setup-and-operation.
 
 name: Dependabot auto-merge
 
