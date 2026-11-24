@@ -1,6 +1,6 @@
 # Contributing to ScreenCue
 
-ScreenCue is an **introVRt Lounge** project (Ariabel lane). Org members collaborate here. 
+ScreenCue is an **introVRt Lounge** project. Org members collaborate here under the `introVRt-Lounge` GitHub org.
 
 ## Who can contribute
 
@@ -52,7 +52,6 @@ Docs: start at [docs/README.md](docs/README.md); operators use [docs/OPERATOR.md
 
 Conventional commits preferred (`feat:`, `fix:`, `docs:`, `chore:`).
 
-## Identity reminder
+## Identity
 
-- **This repo:** introVRt Lounge / Ariabel lane (`introVRt-Lounge` org).
-
+This repo lives under the **introVRt Lounge** org (`introVRt-Lounge/ScreenCue`). Use org-appropriate GitHub identity for commits, PRs, and `gh`.
