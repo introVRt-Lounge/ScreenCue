@@ -1,6 +1,6 @@
 # ScreenCue — agent notes
 
-**Identity:** introVRt Lounge / **Ariabel** lane. Use only introVRt-Lounge credentials for this repo. Do not import persona files or credentials from other estate projects.
+**Identity:** introVRt Lounge / **Ariabel** lane only. Use introVRt-Lounge GitHub credentials for this repo. Do not import persona files or credentials from other estate projects.
 
 Live product path (Ariabel PC): `C:\Users\Ariabel\Documents\coding\ScreenCue`  
 GitHub: https://github.com/introVRt-Lounge/ScreenCue (private until 1.0)
@@ -27,7 +27,7 @@ Ariabel often plans with ChatGPT/Chad before Codex. Preserve that:
 
 Before writing implementation code:
 
-1. Confirm repo has a GitHub remote and `gh` auth for an **introVRt-Lounge**-appropriate identity (introVRt-Lounge-appropriate credentials).
+1. Confirm repo has a GitHub remote and `gh` auth for an **introVRt-Lounge**-appropriate identity.
 2. Open or find the issue; note the number.
 3. Branch name should include the issue number when practical (`feat/123-short-name`).
 4. PR body must include `Fixes #N`.
