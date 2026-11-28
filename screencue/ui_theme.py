@@ -233,6 +233,29 @@ QCheckBox::indicator:checked {{
   background: {t["primary"]};
   border-color: {t["accent"]};
 }}
+QRadioButton {{
+  spacing: 10px;
+  color: {t["text"]};
+  background: transparent;
+  padding: 4px 2px;
+}}
+QRadioButton::indicator {{
+  width: 18px;
+  height: 18px;
+  border: 2px solid {t["border"]};
+  border-radius: 10px;
+  background: {t["check_bg"]};
+}}
+QRadioButton::indicator:hover {{
+  border-color: {t["accent"]};
+}}
+QRadioButton::indicator:checked {{
+  background: {t["accent"]};
+  border-color: {t["accent"]};
+}}
+QRadioButton:hover {{
+  color: {t["title"]};
+}}
 QSlider {{
   background: transparent;
 }}
@@ -403,6 +426,30 @@ QWizard QFrame#PreviewWell {{
   background: {t["preview"]};
   border: 1px solid {t["border_soft"]};
   border-radius: 10px;
+}}
+QWizard QLabel#ChoiceHint {{
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: {t["muted"]};
+}}
+QWizard QFrame#ChoiceCard {{
+  background: {t["alt"]};
+  border: 1px solid {t["border"]};
+  border-radius: 8px;
+}}
+QWizard QFrame#ChoiceCard:hover {{
+  border-color: {t["accent"]};
+  background: {t["nav_hover"]};
+}}
+QWizard QFrame#ChoiceCard[selected="true"] {{
+  border: 2px solid {t["accent"]};
+  background: {t["nav_selected_bg"]};
+}}
+QWizard QFrame#ChoiceCard QRadioButton {{
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
 }}
 """
     )

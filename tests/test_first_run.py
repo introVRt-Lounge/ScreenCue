@@ -204,6 +204,36 @@ class FirstRunTests(unittest.TestCase):
         finally:
             wizard.deleteLater()
 
+    def test_brand_page_choices_are_selectable_cards(self):
+        from PySide6.QtWidgets import QFrame, QLabel
+
+        wizard = FirstRunWizard()
+        try:
+            hints = [
+                label
+                for label in wizard.brand.findChildren(QLabel)
+                if label.objectName() == "ChoiceHint"
+            ]
+            self.assertEqual(len(hints), 1)
+            self.assertIn("CHOOSE ONE", hints[0].text())
+            cards = [
+                frame
+                for frame in wizard.brand.findChildren(QFrame)
+                if frame.objectName() == "ChoiceCard"
+            ]
+            self.assertEqual(len(cards), 4)
+            self.assertTrue(wizard.brand.radio_screencue.isChecked())
+            self.assertEqual(cards[0].property("selected"), "true")
+            wizard.brand.radio_upload.setChecked(True)
+            # isVisible() is false until ancestors are shown; isHidden tracks setVisible.
+            self.assertFalse(wizard.brand.upload_panel.isHidden())
+            self.assertTrue(wizard.brand.url_panel.isHidden())
+            wizard.brand.radio_url.setChecked(True)
+            self.assertFalse(wizard.brand.url_panel.isHidden())
+            self.assertTrue(wizard.brand.upload_panel.isHidden())
+        finally:
+            wizard.deleteLater()
+
     def test_ready_advanced_flips_finish_to_next_and_continues(self):
         """Regression #77: Advanced must refresh Next/Finish, not just nextId()."""
         wizard = FirstRunWizard()
