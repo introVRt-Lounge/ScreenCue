@@ -184,6 +184,26 @@ class FirstRunTests(unittest.TestCase):
         self.assertEqual(wizard.plex.nextId(), -1)
         wizard.deleteLater()
 
+    def test_welcome_page_has_mark_and_tip_cards(self):
+        from PySide6.QtWidgets import QFrame, QLabel
+
+        wizard = FirstRunWizard()
+        try:
+            tip_names = {frame.objectName() for frame in wizard.welcome.findChildren(QFrame)}
+            self.assertIn("TipCard", tip_names)
+            self.assertIn("TipCardMagenta", tip_names)
+            heroes = [
+                label
+                for label in wizard.welcome.findChildren(QLabel)
+                if label.objectName() == "HeroTitle"
+            ]
+            self.assertEqual(len(heroes), 1)
+            self.assertEqual(heroes[0].text(), "ScreenCue")
+            logo = wizard.pixmap(QWizard.WizardPixmap.LogoPixmap)
+            self.assertFalse(logo.isNull())
+        finally:
+            wizard.deleteLater()
+
     def test_ready_advanced_flips_finish_to_next_and_continues(self):
         """Regression #77: Advanced must refresh Next/Finish, not just nextId()."""
         wizard = FirstRunWizard()
