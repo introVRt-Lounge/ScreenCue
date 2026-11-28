@@ -147,6 +147,37 @@ def _tip_card(title: str, body: str, *, magenta: bool = False) -> QFrame:
     return frame
 
 
+def _refresh_frame_style(frame: QFrame) -> None:
+    style = frame.style()
+    style.unpolish(frame)
+    style.polish(frame)
+    frame.update()
+
+
+def _choice_card(radio: QRadioButton) -> QFrame:
+    """Clickable card around a radio so brand picks read as selectable, not plain text."""
+    frame = QFrame()
+    frame.setObjectName("ChoiceCard")
+    frame.setCursor(Qt.CursorShape.PointingHandCursor)
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(0)
+    layout.addWidget(radio)
+
+    def _sync(checked: bool) -> None:
+        frame.setProperty("selected", "true" if checked else "false")
+        _refresh_frame_style(frame)
+
+    radio.toggled.connect(_sync)
+    _sync(radio.isChecked())
+
+    def _press(_event) -> None:
+        radio.setChecked(True)
+
+    frame.mousePressEvent = _press  # type: ignore[method-assign]
+    return frame
+
+
 def _mark_pixmap(size: int = 128) -> QPixmap:
     try:
         tile = load_screencue_tile(size)
@@ -270,12 +301,17 @@ class BrandPage(QWizardPage):
             )
         )
 
+        choose = QLabel("CHOOSE ONE - click a card")
+        choose.setObjectName("ChoiceHint")
+        layout.addWidget(choose)
+
         self.group = QButtonGroup(self)
         self.radio_screencue = QRadioButton("ScreenCue default mark (neutral)")
         self.radio_introvrt = QRadioButton("introVRt Lounge preset (lounge hosts)")
         self.radio_upload = QRadioButton("Upload my logo (PNG / JPG / WEBP)")
         self.radio_url = QRadioButton("Load logo from image URL")
         self.radio_screencue.setChecked(True)
+        self._choice_cards: list[QFrame] = []
         for radio in (
             self.radio_screencue,
             self.radio_introvrt,
@@ -283,32 +319,44 @@ class BrandPage(QWizardPage):
             self.radio_url,
         ):
             self.group.addButton(radio)
-            layout.addWidget(radio)
-            radio.toggled.connect(lambda _checked: self._refresh_preview())
+            card = _choice_card(radio)
+            self._choice_cards.append(card)
+            layout.addWidget(card)
+            radio.toggled.connect(lambda _checked: self._on_brand_choice_changed())
 
+        self.upload_panel = QFrame()
+        self.upload_panel.setObjectName("TipCard")
+        upload_layout = QVBoxLayout(self.upload_panel)
+        upload_layout.setContentsMargins(12, 10, 12, 10)
         self.upload_label = QLabel("No file chosen yet.")
         self.upload_label.setObjectName("Muted")
         self.upload_label.setWordWrap(True)
-        layout.addWidget(self.upload_label)
+        upload_layout.addWidget(self.upload_label)
         pick_row = QHBoxLayout()
         self.pick_button = QPushButton("Choose image…")
         self.pick_button.clicked.connect(self._choose_image)
         pick_row.addWidget(self.pick_button)
         pick_row.addStretch(1)
-        layout.addLayout(pick_row)
+        upload_layout.addLayout(pick_row)
+        layout.addWidget(self.upload_panel)
 
+        self.url_panel = QFrame()
+        self.url_panel.setObjectName("TipCard")
+        url_layout = QVBoxLayout(self.url_panel)
+        url_layout.setContentsMargins(12, 10, 12, 10)
         self.logo_url_edit = QLineEdit()
         self.logo_url_edit.setPlaceholderText("https://example.com/house-logo.png")
         self.logo_url_edit.setClearButtonEnabled(True)
         self.logo_url_edit.textChanged.connect(lambda _t: self.completeChanged.emit())
-        layout.addWidget(QLabel("Image URL"))
-        layout.addWidget(self.logo_url_edit)
+        url_layout.addWidget(QLabel("Image URL"))
+        url_layout.addWidget(self.logo_url_edit)
         url_row = QHBoxLayout()
         self.fetch_button = QPushButton("Fetch logo")
         self.fetch_button.clicked.connect(self._fetch_logo_url)
         url_row.addWidget(self.fetch_button)
         url_row.addStretch(1)
-        layout.addLayout(url_row)
+        url_layout.addLayout(url_row)
+        layout.addWidget(self.url_panel)
 
         preview_caption = QLabel("LIVE PREVIEW")
         preview_caption.setObjectName("PreviewCaption")
@@ -325,9 +373,10 @@ class BrandPage(QWizardPage):
         well_layout.addWidget(self.preview_logo, 1)
         well_layout.addWidget(self.preview_announce, 1)
         layout.addWidget(well)
-        self._refresh_preview()
+        self._on_brand_choice_changed()
 
     def initializePage(self) -> None:
+        self._on_brand_choice_changed()
         self._refresh_preview()
 
     def brand_preset(self) -> str:
@@ -348,6 +397,11 @@ class BrandPage(QWizardPage):
         if self.radio_url.isChecked():
             return self.upload_path is not None and self.upload_path.is_file()
         return True
+
+    def _on_brand_choice_changed(self) -> None:
+        self.upload_panel.setVisible(self.radio_upload.isChecked())
+        self.url_panel.setVisible(self.radio_url.isChecked())
+        self._refresh_preview()
 
     def _choose_image(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(
