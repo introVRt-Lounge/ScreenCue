@@ -345,5 +345,82 @@ def apply_settings_theme(widget, preference: str = THEME_SYSTEM) -> str:
     return effective
 
 
+def _wizard_stylesheet(t: dict) -> str:
+    """Cinema chrome for FirstRunWizard - same tokens as Settings, QWizard-aware."""
+    base = _stylesheet(t)
+    return (
+        base
+        + f"""
+QWizard {{
+  background: {t["window"]};
+  color: {t["text"]};
+}}
+QWizard QWidget {{
+  background: transparent;
+  color: {t["text"]};
+}}
+QWizard QFrame#TipCard,
+QWizard QFrame#TipCardMagenta {{
+  background: {t["alt"]};
+  border: 1px solid {t["border_soft"]};
+  border-left: 3px solid {t["accent"]};
+  border-radius: 8px;
+  padding: 10px 12px;
+}}
+QWizard QFrame#TipCardMagenta {{
+  border-left-color: #ff4fd8;
+}}
+QWizard QLabel#HeroTitle {{
+  font-size: 22px;
+  font-weight: 700;
+  color: {t["title"]};
+}}
+QWizard QLabel#HeroSub {{
+  font-size: 14px;
+  color: {t["muted"]};
+}}
+QWizard QLabel#TipTitle {{
+  font-size: 13px;
+  font-weight: 600;
+  color: {t["accent"]};
+}}
+QWizard QFrame#TipCardMagenta QLabel#TipTitle {{
+  color: #ff4fd8;
+}}
+QWizard QLabel#StepBadge {{
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: {t["accent"]};
+}}
+QWizard QLabel#PreviewCaption {{
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: {t["muted"]};
+}}
+QWizard QFrame#PreviewWell {{
+  background: {t["preview"]};
+  border: 1px solid {t["border_soft"]};
+  border-radius: 10px;
+}}
+"""
+    )
+
+
+def apply_wizard_theme(wizard, preference: str = THEME_DARK) -> str:
+    """Apply quiet cinema chrome to the first-run wizard (always dark by default)."""
+    fusion = QStyleFactory.create("Fusion")
+    if fusion is not None:
+        wizard.setStyle(fusion)
+    effective = resolve_effective_theme(preference)
+    # First-run is a brand moment - prefer dark cinema even when system is light.
+    tokens = _DARK if effective == THEME_DARK else _DARK
+    wizard.setPalette(_palette_for(tokens))
+    wizard.setStyleSheet(_wizard_stylesheet(tokens))
+    wizard.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    return THEME_DARK
+
+
 # Back-compat for anything importing the old constant.
 SETTINGS_STYLESHEET = _stylesheet(_DARK)

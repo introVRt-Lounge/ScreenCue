@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -32,9 +33,12 @@ from .branding import (
     INTROVRT_HOUSE_URL,
     brand_mark,
     compose,
+    load_screencue_tile,
     normalize_brand_preset,
+    screencue_mark,
 )
 from .custom_images import ImageError, ImageStore
+from .ui_theme import THEME_DARK, apply_wizard_theme
 
 ONBOARDING_COMPLETED_KEY = "onboarding/completed"
 BRAND_PRESET_KEY = "content/brand_preset"
@@ -126,21 +130,91 @@ def _open_url(url: str) -> None:
     QDesktopServices.openUrl(QUrl(url))
 
 
+def _tip_card(title: str, body: str, *, magenta: bool = False) -> QFrame:
+    frame = QFrame()
+    frame.setObjectName("TipCardMagenta" if magenta else "TipCard")
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(12, 10, 12, 10)
+    layout.setSpacing(4)
+    heading = QLabel(title)
+    heading.setObjectName("TipTitle")
+    heading.setWordWrap(True)
+    copy = QLabel(body)
+    copy.setObjectName("Muted")
+    copy.setWordWrap(True)
+    layout.addWidget(heading)
+    layout.addWidget(copy)
+    return frame
+
+
+def _mark_pixmap(size: int = 128) -> QPixmap:
+    try:
+        tile = load_screencue_tile(size)
+        if tile is not None and not tile.isNull():
+            return tile
+    except Exception:
+        pass
+    mark = screencue_mark()
+    if mark.isNull():
+        return QPixmap()
+    return QPixmap.fromImage(mark).scaled(
+        size,
+        size,
+        Qt.AspectRatioMode.KeepAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+
+
 class WelcomePage(QWizardPage):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setTitle("Welcome to ScreenCue")
+        self.setTitle("Welcome")
         self.setSubTitle("Quiet overlays for VR movie nights - any host group, any Discord.")
         layout = QVBoxLayout(self)
-        body = QLabel(
-            "ScreenCue shows a house logo + invite URL, and an UP NEXT card, on a timer.\n\n"
-            "It does not detect Bigscreen. You Start the house clock when the room is ready "
-            "(or optionally let Plex Start for you later).\n\n"
-            "Next: pick your house invite link and branding. When you finish, ScreenCue stays "
-            "in the system tray - click the tray icon to Start."
+        layout.setSpacing(14)
+
+        hero = QLabel()
+        hero.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hero.setPixmap(_mark_pixmap(128))
+        layout.addWidget(hero)
+
+        title = QLabel("ScreenCue")
+        title.setObjectName("HeroTitle")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(title)
+
+        sub = QLabel("Your house brand + UP NEXT card, on a timer - never louder than the movie.")
+        sub.setObjectName("HeroSub")
+        sub.setWordWrap(True)
+        sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(sub)
+
+        layout.addWidget(
+            _tip_card(
+                "Logo + invite URL",
+                "Guests see your mark and Discord / shortlink on a quiet house card.",
+            )
         )
-        body.setWordWrap(True)
-        layout.addWidget(body)
+        layout.addWidget(
+            _tip_card(
+                "UP NEXT announcement",
+                "Optional second card for the next film - timed so it does not steal the show.",
+                magenta=True,
+            )
+        )
+        layout.addWidget(
+            _tip_card(
+                "You Start from the tray",
+                "ScreenCue does not detect Bigscreen. Click the tray icon when the room is ready "
+                "(or optionally let Plex Start later).",
+            )
+        )
+
+        foot = QLabel("Next: house link, then branding. Finish leaves ScreenCue in the system tray.")
+        foot.setObjectName("Muted")
+        foot.setWordWrap(True)
+        layout.addWidget(foot)
+        layout.addStretch(1)
 
 
 class HouseUrlPage(QWizardPage):
@@ -149,16 +223,27 @@ class HouseUrlPage(QWizardPage):
         self.setTitle("House link")
         self.setSubTitle("Discord invite, shortlink, or website shown under your logo.")
         layout = QVBoxLayout(self)
+        layout.setSpacing(12)
+        step = QLabel("STEP 1 OF 3")
+        step.setObjectName("StepBadge")
+        layout.addWidget(step)
+        layout.addWidget(
+            _tip_card(
+                "This text rides under your logo",
+                "Pick something guests already recognize - a Discord invite, shortlink, or house site.",
+            )
+        )
         self.url_edit = QLineEdit()
         self.url_edit.setPlaceholderText(DEFAULT_HOUSE_URL_PLACEHOLDER)
         self.url_edit.setClearButtonEnabled(True)
         self.url_edit.textChanged.connect(lambda _text: self.completeChanged.emit())
-        layout.addWidget(QLabel("House / invite URL (text on the overlay)"))
+        layout.addWidget(QLabel("House / invite URL"))
         layout.addWidget(self.url_edit)
         tip = QLabel("Example: discord.gg/your-invite or a shortlink your guests already know.")
         tip.setObjectName("Muted")
         tip.setWordWrap(True)
         layout.addWidget(tip)
+        layout.addStretch(1)
         self.registerField("house_url*", self.url_edit)
 
     def isComplete(self) -> bool:
@@ -173,6 +258,17 @@ class BrandPage(QWizardPage):
         self.upload_path: Path | None = None
         self._url_temp_dir = Path(tempfile.mkdtemp(prefix="screencue-brand-"))
         layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+        step = QLabel("STEP 2 OF 3")
+        step.setObjectName("StepBadge")
+        layout.addWidget(step)
+        layout.addWidget(
+            _tip_card(
+                "Default mark is ready to ship",
+                "ScreenCue's cyan screen + magenta toast is the quiet public default. "
+                "introVRt hosts can pick the lounge preset; everyone else can upload.",
+            )
+        )
 
         self.group = QButtonGroup(self)
         self.radio_screencue = QRadioButton("ScreenCue default mark (neutral)")
@@ -191,6 +287,7 @@ class BrandPage(QWizardPage):
             radio.toggled.connect(lambda _checked: self._refresh_preview())
 
         self.upload_label = QLabel("No file chosen yet.")
+        self.upload_label.setObjectName("Muted")
         self.upload_label.setWordWrap(True)
         layout.addWidget(self.upload_label)
         pick_row = QHBoxLayout()
@@ -213,13 +310,21 @@ class BrandPage(QWizardPage):
         url_row.addStretch(1)
         layout.addLayout(url_row)
 
+        preview_caption = QLabel("LIVE PREVIEW")
+        preview_caption.setObjectName("PreviewCaption")
+        layout.addWidget(preview_caption)
+        well = QFrame()
+        well.setObjectName("PreviewWell")
+        well_layout = QHBoxLayout(well)
+        well_layout.setContentsMargins(12, 12, 12, 12)
+        well_layout.setSpacing(16)
         self.preview_logo = QLabel()
         self.preview_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview_announce = QLabel()
         self.preview_announce.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(QLabel("Preview"))
-        layout.addWidget(self.preview_logo)
-        layout.addWidget(self.preview_announce)
+        well_layout.addWidget(self.preview_logo, 1)
+        well_layout.addWidget(self.preview_announce, 1)
+        layout.addWidget(well)
         self._refresh_preview()
 
     def initializePage(self) -> None:
@@ -323,21 +428,43 @@ class ReadyPage(QWizardPage):
         self.setTitle("You are ready")
         self.setSubTitle("ScreenCue will sit in the system tray when you finish.")
         layout = QVBoxLayout(self)
-        body = QLabel(
-            "Basics are set. After Finish:\n"
-            "- ScreenCue stays in the system tray\n"
-            "- Click the tray icon to Start the house clock\n"
-            "- Double-click the tray icon (or right-click → Settings) for lineup and timing\n\n"
-            "Optional: check Advanced below to continue into guided TMDB and Plex setup "
-            "(Finish becomes Next). Or leave it unchecked and configure later in Settings."
+        layout.setSpacing(12)
+        step = QLabel("STEP 3 OF 3")
+        step.setObjectName("StepBadge")
+        layout.addWidget(step)
+
+        hero_row = QHBoxLayout()
+        mark = QLabel()
+        mark.setPixmap(_mark_pixmap(64))
+        hero_row.addWidget(mark)
+        hero_copy = QLabel(
+            "Basics are set. Finish parks ScreenCue in the tray - the same mark as your Setup icon."
         )
-        body.setWordWrap(True)
-        layout.addWidget(body)
+        hero_copy.setWordWrap(True)
+        hero_row.addWidget(hero_copy, 1)
+        layout.addLayout(hero_row)
+
+        layout.addWidget(
+            _tip_card(
+                "After Finish",
+                "Click the tray icon to Start the house clock. Double-click (or right-click → Settings) "
+                "for lineup and timing.",
+            )
+        )
+        layout.addWidget(
+            _tip_card(
+                "Optional Advanced",
+                "Check the box below to continue into guided TMDB and Plex setup "
+                "(Finish becomes Next). Skip anytime - Config still works later.",
+                magenta=True,
+            )
+        )
         self.advanced_check = QCheckBox("Advanced: set up TMDB and Plex now")
         # QWizard caches canContinue/canFinish; completeChanged alone does not refresh them.
         # setFinalPage() calls updateCurrentPage so Next replaces Finish when Advanced is on.
         self.advanced_check.toggled.connect(self._on_advanced_toggled)
         layout.addWidget(self.advanced_check)
+        layout.addStretch(1)
         self.setFinalPage(True)
 
     def initializePage(self) -> None:
@@ -367,6 +494,13 @@ class TmdbAdvancedPage(QWizardPage):
         self.setTitle("TMDB (optional)")
         self.setSubTitle("Powers Tonight → TMDB search for titles and catalogue runtime.")
         layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+        layout.addWidget(
+            _tip_card(
+                "Bring your own key",
+                "Free TMDB developer key. Leave blank to skip - you can paste it later in Settings → Config.",
+            )
+        )
         steps = QLabel(
             "1. Create a free TMDB account (desktop browser - their API form is not mobile-friendly):\n"
             f"   {TMDB_SIGNUP_URL}\n"
@@ -412,6 +546,14 @@ class PlexAdvancedPage(QWizardPage):
         self.setTitle("Plex (optional)")
         self.setSubTitle("Library search, Plex now, and optional Start-from-Plex. Not Bigscreen.")
         layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+        layout.addWidget(
+            _tip_card(
+                "Opt-in only",
+                "Plex is never required. Skip if you Start from the tray. This is not Bigscreen coupling.",
+                magenta=True,
+            )
+        )
         steps = QLabel(
             "1. Pick a Server URL this PC can open in a browser, e.g. http://192.168.x.x:32400 "
             "(LAN) or a Tailscale MagicDNS / 100.x URL.\n"
@@ -459,6 +601,11 @@ class FirstRunWizard(QWizard):
         self.setWindowTitle("ScreenCue - First run")
         self.setWizardStyle(QWizard.WizardStyle.ModernStyle)
         self.setOption(QWizard.WizardOption.NoBackButtonOnStartPage, True)
+        apply_wizard_theme(self, THEME_DARK)
+        logo = _mark_pixmap(48)
+        if not logo.isNull():
+            self.setPixmap(QWizard.WizardPixmap.LogoPixmap, logo)
+            self.setPixmap(QWizard.WizardPixmap.WatermarkPixmap, _mark_pixmap(96))
         self.welcome = WelcomePage(self)
         self.house = HouseUrlPage(self)
         self.brand = BrandPage(self)
@@ -471,7 +618,7 @@ class FirstRunWizard(QWizard):
         self.id_ready = self.addPage(self.ready)
         self.id_tmdb = self.addPage(self.tmdb)
         self.id_plex = self.addPage(self.plex)
-        self.resize(600, 720)
+        self.resize(640, 760)
 
     def house_url(self) -> str:
         return self.house.url_edit.text().strip()

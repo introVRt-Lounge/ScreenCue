@@ -1,7 +1,20 @@
 # ScreenCue
 
 [![CI](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml/badge.svg)](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/introVRt-Lounge/ScreenCue?include_prereleases&label=release)](https://github.com/introVRt-Lounge/ScreenCue/releases/latest)
+[![Release](https://img.shields.io/github/v/release/introVRt-Lounge/ScreenCue?sort=semver&cacheSeconds=60)](https://github.com/introVRt-Lounge/ScreenCue/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](https://github.com/introVRt-Lounge/ScreenCue/releases/latest)
+[![Velopack](https://img.shields.io/badge/updates-Velopack-65e5ff)](https://docs.velopack.io/)
+[![Optional Plex](https://img.shields.io/badge/optional-Plex-e5a00d?logo=plex&logoColor=white)](docs/PLEX.md)
+[![Optional TMDB](https://img.shields.io/badge/optional-TMDB-01d277)](docs/TMDB.md)
+[![CodeQL](https://img.shields.io/badge/CodeQL-security-blue)](https://github.com/introVRt-Lounge/ScreenCue/security)
+[![Coverage](https://img.shields.io/badge/coverage-Code%20Quality-informational)](https://github.com/introVRt-Lounge/ScreenCue/security)
+[![Downloads](https://img.shields.io/github/downloads/introVRt-Lounge/ScreenCue/total?label=downloads)](https://github.com/introVRt-Lounge/ScreenCue/releases)
+[![Last commit](https://img.shields.io/github/last-commit/introVRt-Lounge/ScreenCue)](https://github.com/introVRt-Lounge/ScreenCue/commits/main)
+[![Stars](https://img.shields.io/github/stars/introVRt-Lounge/ScreenCue?style=social)](https://github.com/introVRt-Lounge/ScreenCue/stargazers)
+[![Discord](https://img.shields.io/badge/Discord-introVRt-5865F2?logo=discord&logoColor=white)](https://tiny.cc/introvrt)
+[![Website](https://img.shields.io/badge/website-introvrtlounge.com-ff4fd8)](https://www.introvrtlounge.com/)
 
 <p align="center">
   <img src="assets/screencue-mark.png" alt="ScreenCue logo - cyan movie screen with magenta corner overlay and theater seats" width="128" height="128" />
