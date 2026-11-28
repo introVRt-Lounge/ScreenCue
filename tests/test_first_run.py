@@ -8,7 +8,7 @@ from unittest import mock
 
 from PySide6.QtCore import QSettings
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWizard
 
 from screencue.branding import (
     BRAND_PRESET_INTROVRT,
@@ -176,11 +176,57 @@ class FirstRunTests(unittest.TestCase):
         wizard = FirstRunWizard()
         wizard.ready.advanced_check.setChecked(False)
         self.assertEqual(wizard.ready.nextId(), -1)
+        self.assertTrue(wizard.ready.isFinalPage())
         wizard.ready.advanced_check.setChecked(True)
         self.assertEqual(wizard.ready.nextId(), wizard.id_tmdb)
+        self.assertFalse(wizard.ready.isFinalPage())
         self.assertEqual(wizard.tmdb.nextId(), wizard.id_plex)
         self.assertEqual(wizard.plex.nextId(), -1)
         wizard.deleteLater()
+
+    def test_ready_advanced_flips_finish_to_next_and_continues(self):
+        """Regression #77: Advanced must refresh Next/Finish, not just nextId()."""
+        wizard = FirstRunWizard()
+        try:
+            wizard.restart()
+            wizard.show()
+            self.app.processEvents()
+            wizard.house.url_edit.setText("discord.gg/test-house")
+            self.app.processEvents()
+            # Welcome → House → Brand → Ready (next() is void in Qt/PySide)
+            for _ in range(3):
+                before = wizard.currentId()
+                wizard.next()
+                self.app.processEvents()
+                self.assertNotEqual(
+                    wizard.currentId(),
+                    before,
+                    f"stuck before Ready at id={before}",
+                )
+            self.assertEqual(wizard.currentId(), wizard.id_ready)
+
+            next_btn = wizard.button(QWizard.WizardButton.NextButton)
+            finish_btn = wizard.button(QWizard.WizardButton.FinishButton)
+            self.assertTrue(finish_btn.isVisible())
+            self.assertFalse(next_btn.isVisible())
+
+            wizard.ready.advanced_check.setChecked(True)
+            self.app.processEvents()
+            self.assertFalse(wizard.ready.isFinalPage())
+            self.assertTrue(next_btn.isVisible())
+            self.assertFalse(finish_btn.isVisible())
+
+            wizard.next()
+            self.app.processEvents()
+            self.assertEqual(wizard.currentId(), wizard.id_tmdb)
+            wizard.next()
+            self.app.processEvents()
+            self.assertEqual(wizard.currentId(), wizard.id_plex)
+            self.assertTrue(wizard.button(QWizard.WizardButton.FinishButton).isVisible())
+        finally:
+            wizard.close()
+            wizard.deleteLater()
+            self.app.processEvents()
 
     def test_apply_first_run_advanced_writes_integrations(self):
         from screencue.app import Settings
