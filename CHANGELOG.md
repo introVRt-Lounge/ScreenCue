@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- GitHub repo is public; `SECURITY.md` uses Private vulnerability reporting; in-tree `APP_VERSION` synced to **0.7.0**.
+
 ### Added
 
 - First-run FUE: logo from upload or image URL; optional Advanced pages that walk through TMDB API key and Plex URL/token setup.

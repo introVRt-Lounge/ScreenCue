@@ -3,18 +3,18 @@
 | Item | Value |
 |------|--------|
 | Org / repo | `introVRt-Lounge/ScreenCue` |
-| Visibility | **Private** until explicit **1.0** public flip |
+| Visibility | **Public** (flipped 2026-11-28; product maturity still tracking toward **1.0**) |
 | Identity lane | introVRt Lounge / Ariabel |
 | Default branch | `main` |
 | License | MIT |
 | Org `default_repository_permission` | `none` — members do **not** auto-see private repos; collaborators are granted explicitly on this repo |
 | Collaborators | All org members with **write** (admins: maintainers as needed) |
 | Required CI check | Aggregate job **`ci`** (when branch protection available) |
-| Secret scanning / push protection | Enable on public flip; until then CI `secret-scan` + local discipline |
-| Private vulnerability reporting | Enable on public flip; draft copy in [docs/SECURITY.public.md](docs/SECURITY.public.md) |
+| Secret scanning / push protection | **Enabled** (native) + CI `secret-scan` |
+| Private vulnerability reporting | **Enabled**; policy in [SECURITY.md](SECURITY.md) |
 | Dependabot | Version updates + security updates; auto-merge on green `ci` via `dependabot-auto-merge.yml` |
 | Social preview | Asset [`.github/social-preview.png`](.github/social-preview.png) (1280×640). **Operator must Upload** in Settings → General → Social preview |
-| Path to public | Prep [#58](https://github.com/introVRt-Lounge/ScreenCue/issues/58); post-flip [#59](https://github.com/introVRt-Lounge/ScreenCue/issues/59); product checklist [docs/PUBLIC.md](docs/PUBLIC.md) |
+| Path to public | Prep [#58](https://github.com/introVRt-Lounge/ScreenCue/issues/58) done; post-flip [#59](https://github.com/introVRt-Lounge/ScreenCue/issues/59); product checklist [docs/PUBLIC.md](docs/PUBLIC.md) |
 | Releases | Velopack Setup.exe via `.github/workflows/release.yml`: auto major/minor on `main` (`feat`/breaking), `workflow_dispatch` for patch/explicit, optional `v*` tags. No ZIP dual path. Icon: `packaging/ScreenCue.ico` |
 
 ## Perfect-github map
@@ -27,7 +27,7 @@
 | D Releases | Present (Velopack tag workflow) |
 | E Docs site | Deferred (optional Pages - offer at public) |
 | F-lite | Present (pip-audit + Dependabot) |
-| H Platform security | Partial until public (social asset committed; PVR / branch protection / native secret scanning on [#59](https://github.com/introVRt-Lounge/ScreenCue/issues/59)) |
+| H Platform security | Public: PVR + branch protection (`ci`) + secret scanning / push protection + Dependabot security updates; operator still uploads Social preview in Settings → General |
 
 ## Local backup (Ariabel PC)
 
