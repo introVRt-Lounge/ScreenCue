@@ -309,3 +309,52 @@ jobs:
           gh release edit "${{ steps.ver.outputs.tag }}" `
             --repo "${{ github.repository }}" `
             --notes-file "${{ steps.notes.outputs.path }}"
+
+      # After notes land (avoids racing release:published before gh release edit).
+      - name: Discord release ping
+        if: steps.ver.outputs.skip != 'true'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:DISCORD_WEBHOOK_URL)) {
+            Write-Host "DISCORD_RELEASE_WEBHOOK unset; skip Discord ping."
+            exit 0
+          }
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $url = "https://github.com/${{ github.repository }}/releases/tag/$tag"
+          $notesPath = "${{ steps.notes.outputs.path }}"
+          $body = if (Test-Path $notesPath) {
+            (Get-Content $notesPath -Raw) -replace "`r`n", "`n"
+          } else {
+            "ScreenCue $tag is out."
+          }
+          $body = $body -replace "(?m)^## ScreenCue .+\n+", ""
+          $body = $body.Trim()
+          $max = 1800
+          if ($body.Length -gt $max) {
+            $body = $body.Substring(0, $max).TrimEnd() + "`n`n… full notes: $url"
+          }
+          $payload = [ordered]@{
+            username         = "ScreenCue"
+            avatar_url       = "https://raw.githubusercontent.com/introVRt-Lounge/ScreenCue/main/assets/screencue-mark.png"
+            allowed_mentions = @{ parse = @() }
+            embeds           = @(
+              [ordered]@{
+                title       = "ScreenCue $tag"
+                url         = $url
+                description = $body
+                color       = 51424
+                footer      = @{ text = "Velopack Setup.exe" }
+              }
+            )
+          }
+          $json = $payload | ConvertTo-Json -Depth 6 -Compress
+          $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+          Invoke-RestMethod -Method Post `
+            -Uri "$($env:DISCORD_WEBHOOK_URL)?wait=true" `
+            -ContentType "application/json; charset=utf-8" `
+            -Body $bytes | Out-Null
+          Write-Host "Discord release ping sent for $tag"
