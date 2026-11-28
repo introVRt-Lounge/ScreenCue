@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- README badges are live project-state indicators (release date, commits since release, CodeQL workflow, Velopack release pipeline, coverage %, open issues/PRs/bugs, website up/down) while keeping product fact badges (Python 3.12, Windows, optional Plex/TMDB, Discord).
 - First-run wizard uses cinema chrome + ScreenCue mark hero, tip cards, and live brand preview well (helpful, not bare QWizard text).
-- README badge row expanded (release cache-bust, license, platform, Velopack, Plex/TMDB, security, coverage, downloads, Discord/website).
 - GitHub repo is public; `SECURITY.md` uses Private vulnerability reporting; in-tree `APP_VERSION` synced to **0.7.0**.
-- CI uploads Cobertura coverage to GitHub Code Quality.
+- CI uploads Cobertura coverage to GitHub Code Quality and refreshes `.github/badges/coverage.json` for the Shields endpoint.
 
 ### Added
 
