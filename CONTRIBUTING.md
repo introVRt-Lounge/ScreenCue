@@ -44,7 +44,7 @@ CI (Linux): `python -m compileall`, gitleaks, Semgrep OWASP, `pip-audit` on `req
 
 ## Branding assets
 
-- Product mark / tray / Setup icon: `assets/screencue-mark.png` (regenerate with `python packaging/make_icon.py` → also writes `packaging/ScreenCue.ico`).
+- Product mark / tray / Setup icon: `assets/screencue-mark.png` via `paint_screencue_tile` (Ariabel cinema mark, soft hairline). Regenerate with `python packaging/make_icon.py` → also writes `packaging/ScreenCue.ico`, `.github/social-preview.png`, and `assets/preview-*-screencue.png`.
 - README cinema-preview GIFs: `python tools/export_readme_demos.py` (optional `pip install pillow`; not a runtime dependency).
 
 Docs: start at [docs/README.md](docs/README.md); operators use [docs/OPERATOR.md](docs/OPERATOR.md).

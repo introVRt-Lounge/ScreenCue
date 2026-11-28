@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Product mark is the Ariabel cinema seed: landscape cyan screen, magenta corner toast, theater seats, soft hairline edges (replaces portrait bars + letter S). Tray sizes (<48px) omit seats. `python packaging/make_icon.py` regenerates mark, ICO, social preview, and README overlay stills.
 - Tray / window / Setup icon load `assets/screencue-mark.png` (same mark as the README hero) via `branding.load_screencue_tile`.
 - First-run Finish leaves ScreenCue in the tray (balloon tip) and no longer re-opens Settings immediately after.
 - Repo layout: runtime code under `screencue/` (`python -m screencue`); tests in `tests/`; smoke scripts in `checks/`; one-off helpers in `tools/`.

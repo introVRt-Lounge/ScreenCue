@@ -3,7 +3,15 @@ from pathlib import Path
 import re
 from .typography_v3 import overlay_text
 from PySide6.QtCore import Qt, QRectF, QRect
-from PySide6.QtGui import QImage, QPainter, QPixmap, QColor, QFont, QFontMetrics
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QImage,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtSvg import QSvgRenderer
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
@@ -17,38 +25,88 @@ BRAND_PRESET_SCREENCUE = 'screencue'
 BRAND_PRESET_INTROVRT = 'introvrt'
 INTROVRT_HOUSE_URL = 'tiny.cc/introVRt'
 
+# Brand paint tokens (docs/PUBLIC.md visual system).
+BRAND_CHARCOAL = QColor('#1a1d24')
+BRAND_CYAN = QColor('#65e5ff')
+BRAND_MAGENTA = QColor('#ff4fd8')
+BRAND_SOFT_STROKE = QColor('#0d1018')
+# Below this size, drop theater seats - soft edges + seats mush in the tray.
+_TRAY_SIMPLIFY_BELOW = 48
+
+
+def _soft_hairline(size: int) -> QPen:
+    """Barely-there dark edge - style without the thick comic halo."""
+    pen = QPen(BRAND_SOFT_STROKE)
+    # ~0.8% of tile; floor 1px so seats still separate from the screen at mid sizes.
+    pen.setWidthF(max(1.0, size * 0.008))
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    return pen
+
+
+def _draw_theater_seat(painter: QPainter, cx: float, top: float, width: float, height: float, pen: QPen) -> None:
+    """Simple seat: rounded backrest + cushion (Ariabel cinema read)."""
+    painter.setPen(pen)
+    painter.setBrush(BRAND_CYAN)
+    back = QPainterPath()
+    back.addRoundedRect(QRectF(cx - width / 2, top, width, height * 0.55), width * 0.35, width * 0.35)
+    painter.drawPath(back)
+    painter.drawRoundedRect(
+        QRectF(cx - width * 0.55, top + height * 0.42, width * 1.1, height * 0.45),
+        width * 0.2,
+        width * 0.2,
+    )
+
 
 def paint_screencue_tile(size: int) -> QPixmap:
-    """Square ScreenCue mark tile - same art as README / packaging ICO / tray."""
+    """Square ScreenCue mark - landscape screen + corner toast (+ seats when large).
+
+    Soft hairline strokes only. At tray sizes (<48px) seats are omitted so the
+    cyan screen + magenta toast stay readable. Same paint path feeds README,
+    packaging ICO, and the Windows tray via make_icon.py / load_screencue_tile.
+    """
     size = max(16, int(size))
     pix = QPixmap(size, size)
     pix.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pix)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
     margin = max(1, size // 16)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor('#1a1d24'))
+    painter.setBrush(BRAND_CHARCOAL)
     painter.drawRoundedRect(margin, margin, size - 2 * margin, size - 2 * margin, size // 5, size // 5)
-    bar_w = int(size * 0.28)
-    bar_h = int(size * 0.55)
-    radius = max(2, size // 14)
-    cyan_x = int(size * 0.22)
-    cyan_y = int(size * 0.22)
-    painter.setBrush(QColor('#65e5ff'))
-    painter.drawRoundedRect(cyan_x, cyan_y, bar_w, bar_h, radius, radius)
-    painter.setBrush(QColor('#ff4fd8'))
-    painter.drawRoundedRect(
-        cyan_x + int(bar_w * 0.45),
-        cyan_y + int(size * 0.08),
-        bar_w,
-        int(bar_h * 0.85),
-        radius,
-        radius,
+
+    pen = _soft_hairline(size)
+    with_seats = size >= _TRAY_SIMPLIFY_BELOW
+
+    if with_seats:
+        screen = QRectF(size * 0.12, size * 0.18, size * 0.76, size * 0.48)
+    else:
+        # Fill more of the tray tile; no seat budget.
+        screen = QRectF(size * 0.12, size * 0.28, size * 0.76, size * 0.44)
+
+    painter.setPen(pen)
+    painter.setBrush(BRAND_CYAN)
+    painter.drawRoundedRect(screen, size * 0.06, size * 0.06)
+
+    toast_w = size * (0.30 if not with_seats else 0.28)
+    toast_h = size * (0.18 if not with_seats else 0.16)
+    toast = QRectF(
+        screen.right() - toast_w - size * 0.04,
+        screen.top() + size * 0.05,
+        toast_w,
+        toast_h,
     )
-    painter.setPen(QColor('white'))
-    font_size = max(8, int(size * 0.42))
-    painter.setFont(QFont('Segoe UI', font_size, QFont.Weight.Bold))
-    painter.drawText(QRectF(0, 0, size, size), int(Qt.AlignmentFlag.AlignCenter), 'S')
+    painter.setBrush(BRAND_MAGENTA)
+    painter.drawRoundedRect(toast, size * 0.035, size * 0.035)
+
+    if with_seats:
+        seat_w = size * 0.12
+        seat_h = size * 0.16
+        seat_y = screen.bottom() - size * 0.02
+        for cx in (size * 0.30, size * 0.50, size * 0.70):
+            _draw_theater_seat(painter, cx, seat_y - seat_h * 0.55, seat_w, seat_h, pen)
+
     painter.end()
     return pix
 
