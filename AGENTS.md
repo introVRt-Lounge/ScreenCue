@@ -3,7 +3,7 @@
 **Identity:** introVRt Lounge / **Ariabel** lane only. Use introVRt-Lounge GitHub credentials for this repo. Do not import persona files or credentials from other estate projects.
 
 Live product path (Ariabel PC): `C:\Users\Ariabel\Documents\coding\ScreenCue`  
-GitHub: https://github.com/introVRt-Lounge/ScreenCue (private until 1.0)
+GitHub: https://github.com/introVRt-Lounge/ScreenCue (public; product still tracking toward 1.0)
 
 ## Plan → issue → implement (token thrift)
 
@@ -48,7 +48,7 @@ If the operator describes substantive work but no issue exists, **create the iss
 - **Brand:** silent default for new profiles is the neutral ScreenCue mark + empty house URL (first-run wizard). introVRt wordmark/URL is an **optional preset**, not the baked default. See [docs/PUBLIC.md](docs/PUBLIC.md).
 - User uploads/settings: `%LOCALAPPDATA%\ScreenCue` - do not commit live `settings.ini`.
 - Operator landing docs: [docs/OPERATOR.md](docs/OPERATOR.md), index [docs/README.md](docs/README.md).
-- Do not flip GitHub visibility without an explicit operator gate (checklist in PUBLIC.md).
+- Repo is public; do not flip visibility again without an explicit operator gate (checklist history in PUBLIC.md).
 
 ## Releases
 

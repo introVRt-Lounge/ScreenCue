@@ -4,7 +4,7 @@ ScreenCue is an **introVRt Lounge** project. Org members collaborate here under 
 
 ## Who can contribute
 
-Private for now; **all `introVRt-Lounge` org members** should have write access (org default permission is `none`, so collaborators are granted on this repo). When we flip to public at **1.0**, the same org membership remains the maintainer circle.
+Public repo; **all `introVRt-Lounge` org members** should have write access (org default permission is `none`, so collaborators are granted on this repo). Org membership remains the maintainer circle.
 
 | Role | Expectation |
 |------|-------------|

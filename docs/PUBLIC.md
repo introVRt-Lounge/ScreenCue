@@ -37,16 +37,16 @@ Regenerate mark / ICO / social / README overlay stills with `python packaging/ma
 
 Fresh `%LOCALAPPDATA%\ScreenCue` profiles open a setup wizard: house URL, brand graphics (default / introVRt / upload / image URL), optional Advanced TMDB + Plex key walkthroughs, then tray-ready Finish (click tray = Start). Existing installs (non-empty `settings.ini`) skip it and keep lounge art if they never set `content/brand_preset`. Font picker is not part of first-run (bundled Oxanium).
 
-## Flip-public kill criteria
+## Public status
 
-Do **not** flip GitHub visibility until:
+Repo is **public** as of 2026-11-28 (operator-approved; product still maturing toward **1.0**). Post-flip Tier H work lives in [#59](https://github.com/introVRt-Lounge/ScreenCue/issues/59).
+
+Operator still uploads [`.github/social-preview.png`](../.github/social-preview.png) in **Settings → General → Social preview** (git alone does not set the OG image).
+
+### Pre-flip kill criteria (historical)
 
 1. Fresh Windows profile shows no `tiny.cc/introVRt` and no lounge lettering unless the user picks that preset.
 2. About shows TMDB attribution.
 3. README / OPERATOR speak to any host group; CI badge green.
 4. Prep issue [#58](https://github.com/introVRt-Lounge/ScreenCue/issues/58) checklist done (social asset committed, SECURITY public draft ready).
-5. Operator explicitly approves the visibility flip (target: 1.0).
-
-**After flip:** complete [#59](https://github.com/introVRt-Lounge/ScreenCue/issues/59) (PVR, branch protection, secret scanning, SECURITY.md swap).
-
-Visibility flip is a separate operator action - not an agent default.
+5. Operator explicitly approves the visibility flip.
