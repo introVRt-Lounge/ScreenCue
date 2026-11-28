@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
+
+_LINE_RATE = re.compile(r'line-rate="([0-9.]+)"')
 
 
 def _color(percent: float) -> str:
@@ -24,12 +26,12 @@ def main() -> int:
     if not coverage_xml.is_file():
         print(f"missing {coverage_xml}", file=sys.stderr)
         return 1
-    tree = ET.parse(coverage_xml)
-    line_rate = tree.getroot().attrib.get("line-rate")
-    if line_rate is None:
+    # Regex only - avoid xml.etree on CI SAST (XXE rule). coverage.xml is our own artifact.
+    match = _LINE_RATE.search(coverage_xml.read_text(encoding="utf-8"))
+    if match is None:
         print("coverage.xml missing line-rate", file=sys.stderr)
         return 1
-    percent = round(float(line_rate) * 100)
+    percent = round(float(match.group(1)) * 100)
     payload = {
         "schemaVersion": 1,
         "label": "coverage",
