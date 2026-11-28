@@ -26,10 +26,12 @@ Baseline governance follows **perfect-github-setup-and-operation** (Tier A–E +
 | Charcoal | `#1a1d24` |
 | Cyan cue | `#65e5ff` |
 | Magenta cue | `#ff4fd8` |
+| Soft hairline | `#0d1018` at ~0.8% of tile size (not thick comic outlines) |
+| Product mark | Landscape cyan screen + magenta corner toast + theater seats (seats omit below 48px for tray) |
 | Social / OG | [`.github/social-preview.png`](../.github/social-preview.png) 1280×640 |
 | README previews | `assets/preview-*-screencue.png` (neutral mark, not lounge lettering) |
 
-Operator uploads the social PNG in **Settings → General → Social preview** (GitHub does not pick it up from git alone).
+Regenerate mark / ICO / social / README overlay stills with `python packaging/make_icon.py`. Operator still uploads the social PNG in **Settings → General → Social preview** (GitHub does not pick it up from git alone).
 
 ## First run
 

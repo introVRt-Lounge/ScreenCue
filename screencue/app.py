@@ -13,8 +13,8 @@ from .branding import (
     DEFAULT_HOUSE_URL_PLACEHOLDER,
     brand_mark,
     compose,
-    load_screencue_tile,
     normalize_brand_preset,
+    paint_screencue_tile,
     tight_image,
     anchored_rect,
 )
@@ -84,8 +84,11 @@ class _UpdateCheckWorker(QThread):
 
 
 def app_icon():
-    """Tray/window icon - same assets/screencue-mark.png as the README logo."""
-    return QIcon(load_screencue_tile(64))
+    """Tray/window icon - size-aware paint (tray drops seats; large matches README mark)."""
+    icon = QIcon()
+    for size in (16, 20, 24, 32, 40, 48, 64, 128, 256):
+        icon.addPixmap(paint_screencue_tile(size))
+    return icon
 
 
 class Overlay(QWidget):

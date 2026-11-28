@@ -4,10 +4,10 @@
 [![Release](https://img.shields.io/github/v/release/introVRt-Lounge/ScreenCue?include_prereleases&label=release)](https://github.com/introVRt-Lounge/ScreenCue/releases/latest)
 
 <p align="center">
-  <img src="assets/screencue-mark.png" alt="ScreenCue logo - cyan and magenta cue mark with an S" width="128" height="128" />
+  <img src="assets/screencue-mark.png" alt="ScreenCue logo - cyan movie screen with magenta corner overlay and theater seats" width="128" height="128" />
 </p>
 
-<p align="center"><strong>ScreenCue</strong> - the mark above is the product logo <em>and</em> the Windows tray / window / Setup icon.</p>
+<p align="center"><strong>ScreenCue</strong> - the mark above is the product logo <em>and</em> the Windows tray / window / Setup icon (soft hairline; tray sizes drop the seats for clarity).</p>
 
 Windows overlays for VR movie nights and Bigscreen hosts: a quiet house logo + invite URL, and an UP NEXT / announcement card. Created by [introVRt Lounge](https://www.introvrtlounge.com/); built so **any** host group can use their own brand.
 
