@@ -14,6 +14,10 @@ permissions:
 jobs:
   lint-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      code-quality: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,6 +71,17 @@ jobs:
           language: Python
           label: code-coverage/unittest
           fail-on-error: false
+
+      - name: Refresh coverage badge JSON
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('coverage.xml') != ''
+        run: python scripts/update-coverage-badge.py
+
+      - name: Commit coverage badge if changed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('coverage.xml') != ''
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: refresh coverage badge [skip ci]"
+          file_pattern: .github/badges/coverage.json
 
   security-audit:
     runs-on: ubuntu-latest

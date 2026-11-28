@@ -27,7 +27,7 @@
 | D Releases | Present (Velopack tag workflow) |
 | E Docs site | Deferred (optional Pages - offer at public) |
 | F-lite | Present (pip-audit + Dependabot) |
-| H Platform security | Public: PVR + branch protection (`ci`) + secret scanning / push protection + Dependabot security updates + CodeQL; coverage upload via `actions/upload-code-coverage` in `ci.yml` (Code Quality); operator still uploads Social preview in Settings → General |
+| H Platform security | Public: PVR + branch protection (`ci`) + secret scanning / push protection + Dependabot security updates + CodeQL; coverage upload via `actions/upload-code-coverage` in `ci.yml` (Code Quality); live README badges (CI/release/CodeQL/coverage endpoint/issues/PRs/website up); operator still uploads Social preview in Settings → General |
 
 ## Local backup (Ariabel PC)
 
