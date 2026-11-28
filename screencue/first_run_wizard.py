@@ -328,13 +328,29 @@ class ReadyPage(QWizardPage):
             "- ScreenCue stays in the system tray\n"
             "- Click the tray icon to Start the house clock\n"
             "- Double-click the tray icon (or right-click → Settings) for lineup and timing\n\n"
-            "Optional: walk through TMDB and Plex keys now, or skip and use Config later."
+            "Optional: check Advanced below to continue into guided TMDB and Plex setup "
+            "(Finish becomes Next). Or leave it unchecked and configure later in Settings."
         )
         body.setWordWrap(True)
         layout.addWidget(body)
         self.advanced_check = QCheckBox("Advanced: set up TMDB and Plex now")
-        self.advanced_check.toggled.connect(lambda _c: self.completeChanged.emit())
+        # QWizard caches canContinue/canFinish; completeChanged alone does not refresh them.
+        # setFinalPage() calls updateCurrentPage so Next replaces Finish when Advanced is on.
+        self.advanced_check.toggled.connect(self._on_advanced_toggled)
         layout.addWidget(self.advanced_check)
+        self.setFinalPage(True)
+
+    def initializePage(self) -> None:
+        self._sync_final_page()
+
+    def _on_advanced_toggled(self, checked: bool) -> None:
+        self._sync_final_page(checked)
+
+    def _sync_final_page(self, checked: bool | None = None) -> None:
+        if checked is None:
+            checked = self.advanced_check.isChecked()
+        self.setFinalPage(not checked)
+        self.completeChanged.emit()
 
     def nextId(self) -> int:
         wizard = self.wizard()
