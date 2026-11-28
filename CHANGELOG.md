@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- GitHub Release deploy pings Discord (`DISCORD_RELEASE_WEBHOOK`) with a tight embed: tag, truncated notes, Setup link.
 - First-run FUE: logo from upload or image URL; optional Advanced pages that walk through TMDB API key and Plex URL/token setup.
 - Tray: single-click Starts (or Restarts) the house clock; double-click opens Settings; right-click **Start when Plex plays** when Plex is configured.
 - README cinema-preview GIFs (`assets/demo-cinema-*.gif`) exported from the real Settings placement preview; `tools/export_readme_demos.py` regenerates them.
