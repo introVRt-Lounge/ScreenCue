@@ -12,7 +12,7 @@
 [![Optional Plex](https://img.shields.io/badge/optional-Plex-e5a00d?logo=plex&logoColor=white)](docs/PLEX.md)
 [![Optional TMDB](https://img.shields.io/badge/optional-TMDB-01d277)](docs/TMDB.md)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/introVRt-Lounge/ScreenCue/dynamic/github-code-scanning/codeql?label=CodeQL)](https://github.com/introVRt-Lounge/ScreenCue/security)
-[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/introVRt-Lounge/ScreenCue/main/.github/badges/coverage.json)](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FintroVRt-Lounge%2FScreenCue%2Fmain%2F.github%2Fbadges%2Fcoverage.json)](https://github.com/introVRt-Lounge/ScreenCue/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/github/downloads/introVRt-Lounge/ScreenCue/total?label=downloads)](https://github.com/introVRt-Lounge/ScreenCue/releases)
 [![Last commit](https://img.shields.io/github/last-commit/introVRt-Lounge/ScreenCue/main)](https://github.com/introVRt-Lounge/ScreenCue/commits/main)
 [![Open issues](https://img.shields.io/github/issues/introVRt-Lounge/ScreenCue)](https://github.com/introVRt-Lounge/ScreenCue/issues)
