@@ -281,7 +281,7 @@ jobs:
 
       - name: Upload Velopack artifact
         if: steps.ver.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ScreenCue-Setup
           path: artifacts/velopack/*
