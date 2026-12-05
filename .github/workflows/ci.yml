@@ -78,7 +78,7 @@ jobs:
 
       - name: Commit coverage badge if changed
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('coverage.xml') != ''
-        uses: stefanzweifel/git-auto-commit-action@v5
+        uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "chore: refresh coverage badge [skip ci]"
           file_pattern: .github/badges/coverage.json
