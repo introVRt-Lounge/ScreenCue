@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Tonight announce Timing: form label carries "Minutes before first film ends"; spinbox keeps a short `min` suffix so the value is readable on the narrow Tonight layout.
+
 ### Changed
 
 - README badges are live project-state indicators (release date, commits since release, CodeQL workflow, Velopack release pipeline, coverage %, open issues/PRs/bugs, website up/down) while keeping product fact badges (Python 3.12, Windows, optional Plex/TMDB, Discord).

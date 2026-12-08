@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QPushButton,
+    QSpinBox,
     QSystemTrayIcon,
     QToolButton,
 )
@@ -130,6 +131,21 @@ class SettingsUiTests(unittest.TestCase):
             if label.objectName() == "SubsectionTitle"
         ]
         self.assertEqual(texts, ["House", "Lineup", "Announcement", "Run"])
+
+    def test_announce_before_end_label_carries_meaning(self):
+        """#74: Timing spinbox was too narrow; meaning lives on the form label."""
+        spin = self.window.announce_before_end
+        self.assertIsInstance(spin, QSpinBox)
+        self.assertEqual(spin.suffix(), " min")
+        self.assertEqual(spin.specialValueText(), "Off (use intervals)")
+        labels = [label.text() for label in self.window.tonight_page.findChildren(QLabel)]
+        self.assertIn("Minutes before first film ends", labels)
+        self.assertTrue(
+            any(
+                "One-shot on Start" in label.text() and label.objectName() == "Muted"
+                for label in self.window.tonight_page.findChildren(QLabel)
+            )
+        )
 
     def test_overlay_pages_have_section_labels(self):
         expected = ["Artwork", "Timing", "Appearance", "Corners", "Margins", "Motion"]
