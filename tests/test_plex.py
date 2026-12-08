@@ -90,6 +90,95 @@ class PlexTests(unittest.TestCase):
     def test_blank_query_returns_empty(self):
         self.assertEqual(plex.search_movies("http://x", "t", "  "), [])
 
+    def test_parse_markers_and_end_credits_window(self):
+        markers = plex.parse_markers(
+            {
+                "MediaContainer": {
+                    "Metadata": [
+                        {
+                            "Marker": [
+                                {
+                                    "type": "intro",
+                                    "startTimeOffset": 1000,
+                                    "endTimeOffset": 5000,
+                                },
+                                {
+                                    "type": "credits",
+                                    "startTimeOffset": 7_000_000,
+                                    "endTimeOffset": 7_100_000,
+                                },
+                                {
+                                    "type": "credits",
+                                    "final": True,
+                                    "startTimeOffset": 7_800_000,
+                                    "endTimeOffset": 8_200_000,
+                                },
+                            ]
+                        }
+                    ]
+                }
+            }
+        )
+        self.assertEqual(len(markers), 3)
+        window = plex.end_credits_window(markers)
+        self.assertEqual(window, (7_800_000, 8_200_000))
+        self.assertTrue(plex.view_offset_in_end_credits(7_900_000, markers))
+        self.assertFalse(plex.view_offset_in_end_credits(7_050_000, markers))
+        self.assertFalse(plex.view_offset_in_end_credits(1000, markers))
+
+    def test_end_credits_falls_back_to_last_credits_marker(self):
+        markers = [
+            {"type": "credits", "start_ms": 1_000_000, "end_ms": 1_100_000, "final": False},
+            {"type": "credits", "start_ms": 1_500_000, "end_ms": 1_800_000, "final": False},
+        ]
+        self.assertEqual(plex.end_credits_window(markers), (1_500_000, 1_800_000))
+
+    def test_active_movie_sessions_include_view_offset(self):
+        sessions = {
+            "MediaContainer": {
+                "Metadata": [
+                    {
+                        "type": "movie",
+                        "ratingKey": "99",
+                        "sessionKey": "s1",
+                        "title": "In Time",
+                        "year": 2011,
+                        "duration": 6_540_000,
+                        "viewOffset": 6_000_000,
+                    }
+                ]
+            }
+        }
+        with mock.patch("screencue.plex._get_json", return_value=sessions):
+            rows = plex.active_movie_sessions("http://plex:32400", "token")
+        self.assertEqual(rows[0]["view_offset_ms"], 6_000_000)
+        self.assertEqual(rows[0]["rating_key"], "99")
+        self.assertEqual(rows[0]["duration_ms"], 6_540_000)
+
+    def test_credits_markers_fetch(self):
+        payload = {
+            "MediaContainer": {
+                "Metadata": [
+                    {
+                        "Marker": [
+                            {
+                                "type": "credits",
+                                "final": "1",
+                                "startTimeOffset": 100,
+                                "endTimeOffset": 200,
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+        with mock.patch("screencue.plex._get_json", return_value=payload) as get_json:
+            markers = plex.credits_markers("http://plex:32400", "token", 42)
+        self.assertEqual(markers[0]["start_ms"], 100)
+        self.assertTrue(markers[0]["final"])
+        self.assertEqual(get_json.call_args.args[2], "/library/metadata/42")
+        self.assertEqual(get_json.call_args.args[3].get("includeMarkers"), "1")
+
     def test_webhook_start_and_multipart_parse(self):
         self.assertTrue(
             plex.webhook_requests_start(

@@ -12,6 +12,7 @@ Leave Config URL/token blank to disable.
 | Tonight → **Plex** | Search movie hubs; fill title / year / **file duration** (better for announce-before-end than TMDB guesses). |
 | Tonight → **Plex now** | Operator click: import a movie that is currently playing on that PMS into the lineup. Does not Start the clock by itself. |
 | Tonight → **Start house clock when Plex movie plays** | Opt-in. While the house clock is **stopped**, a **new** movie session (5s poll) or a Plex Pass webhook Starts ScreenCue. |
+| Tonight → **Show logo during Plex end credits** | Opt-in (default on). When PMS has credit markers for the playing movie, hold the house logo for the **final** end-titles window (`viewOffset` inside that marker). Quiet during the film body; no-op if markers are missing. |
 
 ## Reachability (LAN / Tailscale)
 
@@ -42,6 +43,7 @@ Paste into Config → **Token** (stored under `%LOCALAPPDATA%\ScreenCue` only).
 plex_base_url=http://192.168.86.73:32400
 plex_token=YOUR_TOKEN
 plex_start_enabled=true
+plex_credits_logo_enabled=true
 
 [api]
 lineup_enabled=true
@@ -49,7 +51,7 @@ lineup_host=0.0.0.0
 lineup_port=8765
 ```
 
-`plex_start_enabled` mirrors the Tonight checkbox.
+`plex_start_enabled` and `plex_credits_logo_enabled` mirror the Tonight checkboxes. Credits logo uses `/library/metadata/{id}?includeMarkers=1` and prefers a `final` credits marker.
 
 ## Webhook (Plex Pass)
 

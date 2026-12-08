@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Tonight: **Show logo during Plex end credits** (default on) - when Plex has credit markers, hold the house logo for the final titles window.
+- GitHub Release deploy pings Discord (`DISCORD_RELEASE_WEBHOOK`) with a tight embed: tag, truncated notes, Setup link.
+- First-run FUE: logo from upload or image URL; optional Advanced pages that walk through TMDB API key and Plex URL/token setup.
+- Tray: single-click Starts (or Restarts) the house clock; double-click opens Settings; right-click **Start when Plex plays** when Plex is configured.
+- README cinema-preview GIFs (`assets/demo-cinema-*.gif`) exported from the real Settings placement preview; `tools/export_readme_demos.py` regenerates them.
+
 ### Fixed
 
 - Tonight announce Timing: form label carries "Minutes before first film ends"; spinbox keeps a short `min` suffix so the value is readable on the narrow Tonight layout.
@@ -17,13 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First-run wizard uses cinema chrome + ScreenCue mark hero, tip cards, and live brand preview well (helpful, not bare QWizard text).
 - GitHub repo is public; `SECURITY.md` uses Private vulnerability reporting; in-tree `APP_VERSION` synced to **0.7.0**.
 - CI uploads Cobertura coverage to GitHub Code Quality and refreshes `.github/badges/coverage.json` for the Shields endpoint.
-
-### Added
-
-- GitHub Release deploy pings Discord (`DISCORD_RELEASE_WEBHOOK`) with a tight embed: tag, truncated notes, Setup link.
-- First-run FUE: logo from upload or image URL; optional Advanced pages that walk through TMDB API key and Plex URL/token setup.
-- Tray: single-click Starts (or Restarts) the house clock; double-click opens Settings; right-click **Start when Plex plays** when Plex is configured.
-- README cinema-preview GIFs (`assets/demo-cinema-*.gif`) exported from the real Settings placement preview; `tools/export_readme_demos.py` regenerates them.
 
 ### Changed
 

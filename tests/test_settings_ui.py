@@ -123,6 +123,8 @@ class SettingsUiTests(unittest.TestCase):
         )
         self.assertTrue(hasattr(self.window, "plex_start_enabled"))
         self.assertFalse(self.window.plex_start_enabled.isChecked())
+        self.assertTrue(hasattr(self.window, "plex_credits_logo_enabled"))
+        self.assertTrue(self.window.plex_credits_logo_enabled.isChecked())
 
     def test_tonight_page_has_section_labels(self):
         texts = [

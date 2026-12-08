@@ -736,7 +736,10 @@ def apply_first_run_to_settings(settings, wizard: FirstRunWizard) -> None:
         settings.preferences.setValue("integrations/plex_start_enabled", bool(start_enabled))
         if hasattr(settings, "plex_start_enabled"):
             settings.plex_start_enabled.setChecked(start_enabled)
-        if hasattr(settings, "_sync_plex_start_timer"):
+        if hasattr(settings, "_sync_plex_poll_timer"):
+            settings._arm_plex_session_baseline()
+            settings._sync_plex_poll_timer()
+        elif hasattr(settings, "_sync_plex_start_timer"):
             settings._arm_plex_session_baseline()
             settings._sync_plex_start_timer()
         if hasattr(settings, "_refresh_plex_tray_action"):

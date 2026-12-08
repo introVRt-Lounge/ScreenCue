@@ -10,7 +10,8 @@ Windows only. Settings stay on this PC under `%LOCALAPPDATA%\ScreenCue` (never c
 4. **Tonight**
    - House: Discord / invite URL (placeholder `discord.gg/your-invite`). Brand: ScreenCue default, introVRt preset, or custom upload on Logo pages.
    - Lineup: add films (drag to reorder). Optional **TMDB** / **Plex** fill - see [TMDB.md](TMDB.md), [PLEX.md](PLEX.md).
-   - Announcement: heading, timing before first film ends, enable checkbox, accent color.
+   - Announcement: heading, minutes before first film ends, enable checkbox, accent color.
+   - Optional Plex: Start house clock on play; show logo during Plex end credits when markers exist.
    - Run: **Start** begins the house clock. **Pause** / **Reset** / **Test both overlays** as needed.
 5. **Logo** and **Announcement** pages: artwork, Interval / On screen, opacity/size, **Corners** (visual map), Placement mode, margins, animation. Left cinema preview shows placement (including Sequence / Random).
 6. **Config**: TMDB key, Plex URL/token, lineup API bind, optional **Start house clock when Plex movie plays** (also on Tonight; also a checkable tray menu item when Plex is configured).

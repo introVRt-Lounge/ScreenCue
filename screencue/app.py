@@ -3,7 +3,7 @@ import sys
 import time
 import math
 from dataclasses import replace
-from .timing import Timeline
+from .timing import Appearance, Timeline
 from .animations import STYLES, animation_frame
 from .custom_images import ImageStore,ImageError
 from .branding import (
@@ -440,6 +440,17 @@ class Settings(QWidget):
         )
         self.plex_start_enabled.toggled.connect(self._change_plex_start_enabled)
         tonight.addWidget(self.plex_start_enabled)
+        self.plex_credits_logo_enabled = QCheckBox('Show logo during Plex end credits')
+        self.plex_credits_logo_enabled.setToolTip(
+            'When Plex has end-credit markers for the playing movie, hold the house logo '
+            'on screen for that whole titles window. Quiet during the film body.'
+        )
+        self.plex_credits_logo_enabled.setChecked(
+            str(self.preferences.value('integrations/plex_credits_logo_enabled', 'true')).lower()
+            in ('true', '1')
+        )
+        self.plex_credits_logo_enabled.toggled.connect(self._change_plex_credits_logo_enabled)
+        tonight.addWidget(self.plex_credits_logo_enabled)
 
         tonight.addWidget(self._subsection_label('Run'))
         self.test_both_button = QPushButton('Test both overlays')
@@ -532,11 +543,13 @@ class Settings(QWidget):
         self.timeline.advance(time.monotonic())
         self.tick_timer.start()
         self._plex_known_sessions: set[str] = set()
+        self._plex_marker_cache: dict[str, list] = {}
+        self._plex_credits_logo_hold = False
         self.plex_poll_timer = QTimer(self)
         self.plex_poll_timer.setInterval(5000)
-        self.plex_poll_timer.timeout.connect(self._poll_plex_for_start)
+        self.plex_poll_timer.timeout.connect(self._poll_plex)
         self._arm_plex_session_baseline()
-        self._sync_plex_start_timer()
+        self._sync_plex_poll_timer()
         self.refresh_timer_labels()
         app.primaryScreen().geometryChanged.connect(self.reposition_overlays)
 
@@ -654,7 +667,9 @@ class Settings(QWidget):
         self.preferences.setValue('integrations/plex_base_url', self.plex_url_input.text().strip())
         self.preferences.setValue('integrations/plex_token', self.plex_token_input.text().strip())
         self.preferences.sync()
+        self._plex_marker_cache = {}
         self._arm_plex_session_baseline()
+        self._sync_plex_poll_timer()
         self._refresh_plex_tray_action()
 
     def _test_plex(self):
@@ -676,17 +691,31 @@ class Settings(QWidget):
         self.preferences.setValue('integrations/plex_start_enabled', bool(enabled))
         self.preferences.sync()
         self._arm_plex_session_baseline()
-        self._sync_plex_start_timer()
+        self._sync_plex_poll_timer()
         if hasattr(self, 'plex_tray_action'):
             blocked = self.plex_tray_action.blockSignals(True)
             self.plex_tray_action.setChecked(bool(enabled))
             self.plex_tray_action.blockSignals(blocked)
         self._refresh_plex_tray_action()
 
+    def _change_plex_credits_logo_enabled(self, enabled: bool):
+        self.preferences.setValue('integrations/plex_credits_logo_enabled', bool(enabled))
+        self.preferences.sync()
+        if not enabled:
+            self._apply_plex_credits_logo(False)
+        self._sync_plex_poll_timer()
+
     def _plex_start_is_enabled(self) -> bool:
         if hasattr(self, 'plex_start_enabled'):
             return self.plex_start_enabled.isChecked()
         return str(self.preferences.value('integrations/plex_start_enabled', 'false')).lower() in ('true', '1')
+
+    def _plex_credits_logo_is_enabled(self) -> bool:
+        if hasattr(self, 'plex_credits_logo_enabled'):
+            return self.plex_credits_logo_enabled.isChecked()
+        return str(
+            self.preferences.value('integrations/plex_credits_logo_enabled', 'true')
+        ).lower() in ('true', '1')
 
     def _plex_is_configured(self) -> bool:
         from . import plex
@@ -726,35 +755,97 @@ class Settings(QWidget):
             return
         self._plex_known_sessions = {row['session_key'] for row in rows}
 
-    def _sync_plex_start_timer(self):
+    def _sync_plex_poll_timer(self):
         if not hasattr(self, 'plex_poll_timer'):
             return
-        if self._plex_start_is_enabled():
+        want = self._plex_is_configured() and (
+            self._plex_start_is_enabled() or self._plex_credits_logo_is_enabled()
+        )
+        if want:
             self.plex_poll_timer.start()
         else:
             self.plex_poll_timer.stop()
+            self._apply_plex_credits_logo(False)
 
-    def _poll_plex_for_start(self):
+    def _poll_plex(self):
         from . import plex
 
-        if not self._plex_start_is_enabled():
-            return
-        if self.timeline.state != 'stopped':
+        start_on = self._plex_start_is_enabled()
+        credits_on = self._plex_credits_logo_is_enabled()
+        if not start_on and not credits_on:
             return
         base, token = self.plex_config()
         if not plex.configured(base, token):
+            self._apply_plex_credits_logo(False)
             return
         try:
             rows = plex.active_movie_sessions(base, token)
         except plex.PlexError:
             return
-        known = getattr(self, '_plex_known_sessions', set())
-        current = {row['session_key'] for row in rows}
-        newcomers = current - known
-        self._plex_known_sessions = current
-        if not newcomers:
+        if start_on and self.timeline.state == 'stopped':
+            known = getattr(self, '_plex_known_sessions', set())
+            current = {row['session_key'] for row in rows}
+            newcomers = current - known
+            self._plex_known_sessions = current
+            if newcomers:
+                self._start_from_plex(reason='Plex session')
+        elif start_on:
+            self._plex_known_sessions = {row['session_key'] for row in rows}
+        if credits_on:
+            self._update_plex_credits_logo(base, token, rows)
+        else:
+            self._apply_plex_credits_logo(False)
+
+    def _markers_for_rating_key(self, base: str, token: str, rating_key: str):
+        from . import plex
+
+        cache = getattr(self, '_plex_marker_cache', None)
+        if cache is None:
+            self._plex_marker_cache = {}
+            cache = self._plex_marker_cache
+        if rating_key in cache:
+            return cache[rating_key]
+        try:
+            markers = plex.credits_markers(base, token, rating_key)
+        except plex.PlexError:
+            markers = []
+        cache[rating_key] = markers
+        return markers
+
+    def _update_plex_credits_logo(self, base: str, token: str, rows: list):
+        from . import plex
+
+        in_credits = False
+        for row in rows:
+            rating_key = row.get('rating_key')
+            view_offset = row.get('view_offset_ms')
+            if not rating_key or view_offset is None:
+                continue
+            markers = self._markers_for_rating_key(base, token, str(rating_key))
+            if plex.view_offset_in_end_credits(
+                view_offset, markers, duration_ms=row.get('duration_ms')
+            ):
+                in_credits = True
+                break
+        self._apply_plex_credits_logo(in_credits)
+
+    def _apply_plex_credits_logo(self, want: bool):
+        """Hold house logo (overlay 0) while Plex reports end credits."""
+        holding = bool(getattr(self, '_plex_credits_logo_hold', False))
+        if want:
+            self._plex_credits_logo_hold = True
+            active = self.timeline.active
+            hold_seconds = max(float(self.timeline.durations[0]), 60.0)
+            if active and active.index == 0 and not active.preview:
+                active.duration = max(active.duration, active.age + 30.0)
+            else:
+                self.timeline.active = Appearance(0, hold_seconds)
             return
-        self._start_from_plex(reason='Plex session')
+        if holding:
+            self._plex_credits_logo_hold = False
+            active = self.timeline.active
+            if active and active.index == 0 and not active.preview:
+                self.timeline.active = None
 
     def _handle_plex_webhook(self, payload: dict):
         from . import plex
