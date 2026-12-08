@@ -119,14 +119,97 @@ def active_movie_sessions(base_url: str, token: str) -> list[dict[str, Any]]:
             continue
         entry = _metadata_to_entry(item)
         session_key = str(item.get("sessionKey") or item.get("ratingKey") or entry.title)
+        rating_key = item.get("ratingKey")
         rows.append(
             {
                 "session_key": session_key,
                 "entry": entry,
                 "title": entry.title,
+                "rating_key": str(rating_key) if rating_key is not None else None,
+                "view_offset_ms": _optional_int(item.get("viewOffset")),
+                "duration_ms": _optional_int(item.get("duration")),
             }
         )
     return rows
+
+
+def parse_markers(payload: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Normalize Marker objects from a metadata (or session) JSON payload."""
+    items = ((payload or {}).get("MediaContainer") or {}).get("Metadata") or []
+    if not items:
+        return []
+    raw_markers = items[0].get("Marker") or []
+    out: list[dict[str, Any]] = []
+    for marker in raw_markers:
+        kind = str(marker.get("type") or "").strip().lower()
+        start = _optional_int(marker.get("startTimeOffset"))
+        end = _optional_int(marker.get("endTimeOffset"))
+        if not kind or start is None:
+            continue
+        final_raw = marker.get("final")
+        final = final_raw in (True, 1, "1")
+        out.append(
+            {
+                "type": kind,
+                "start_ms": start,
+                "end_ms": end if end is not None else start,
+                "final": final,
+            }
+        )
+    return out
+
+
+def end_credits_window(markers: list[dict[str, Any]]) -> tuple[int, int] | None:
+    """Prefer final credits marker; else the last credits segment by start time."""
+    credits = [m for m in markers if m.get("type") == "credits"]
+    if not credits:
+        return None
+    finals = [m for m in credits if m.get("final")]
+    chosen = finals[-1] if finals else max(credits, key=lambda m: int(m["start_ms"]))
+    start = int(chosen["start_ms"])
+    end = int(chosen.get("end_ms") or start)
+    if end < start:
+        end = start
+    return start, end
+
+
+def view_offset_in_end_credits(
+    view_offset_ms: int | None,
+    markers: list[dict[str, Any]],
+    *,
+    duration_ms: int | None = None,
+) -> bool:
+    """True when playback is inside the end-credits window (Plex markers)."""
+    if view_offset_ms is None:
+        return False
+    window = end_credits_window(markers)
+    if window is None:
+        return False
+    start, end = window
+    # Some final markers end at the last frame; if end equals start, stretch to duration/EOF.
+    if end <= start and duration_ms is not None and duration_ms > start:
+        end = duration_ms
+    return start <= int(view_offset_ms) <= end
+
+
+def credits_markers(base_url: str, token: str, rating_key: str | int) -> list[dict[str, Any]]:
+    """Fetch intro/credits markers for a library item (`includeMarkers=1`)."""
+    raw = _get_json(
+        base_url,
+        token,
+        f"/library/metadata/{urllib.parse.quote(str(rating_key), safe='')}",
+        {"includeMarkers": "1"},
+    )
+    return parse_markers(raw)
+
+
+def _optional_int(value: Any) -> int | None:
+    try:
+        if value is None or value == "":
+            return None
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def webhook_requests_start(payload: dict[str, Any] | None) -> bool:
