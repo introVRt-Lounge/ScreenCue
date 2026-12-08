@@ -401,15 +401,21 @@ class Settings(QWidget):
         announce.addRow('Heading', self.heading_input)
         self.announce_before_end = QSpinBox()
         self.announce_before_end.setRange(0, 180)
-        self.announce_before_end.setSuffix(' min before first film ends')
-        self.announce_before_end.setSpecialValueText('use Logo/Announcement intervals')
+        self.announce_before_end.setSuffix(' min')
+        self.announce_before_end.setSpecialValueText('Off (use intervals)')
         self.announce_before_end.setValue(int(self.lineup.announce_before_end_minutes or 0))
         self.announce_before_end.setToolTip(
             'When Start is pressed, fire the announcement once this many minutes before the first film runtime ends. 0 keeps the regular announcement interval.'
         )
         self.announce_before_end.valueChanged.connect(self._change_announce_before_end)
-        announce.addRow('Timing', self.announce_before_end)
+        announce.addRow('Minutes before first film ends', self.announce_before_end)
         tonight.addLayout(announce)
+        announce_hint = QLabel(
+            'One-shot on Start. Off keeps the regular Logo/Announcement interval.'
+        )
+        announce_hint.setObjectName('Muted')
+        announce_hint.setWordWrap(True)
+        tonight.addWidget(announce_hint)
 
         self.up_next_color_button = QPushButton()
         self.up_next_color_button.setAccessibleName('Announcement heading accent color')
