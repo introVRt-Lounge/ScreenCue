@@ -52,6 +52,118 @@ class OverlayScreenTests(unittest.TestCase):
         self.assertIn("landscape", screen_identity(landscape))
         self.assertIn("portrait", screen_identity(portrait))
 
+    def test_empty_serial_identity_ignores_desktop_origin(self):
+        panel = _screen(
+            name="27MQ95FSHDRU (2)",
+            manufacturer="WAN",
+            model="27MQ95FSHDRU",
+            width=960,
+            height=1707,
+            x=-2080,
+            y=-2152,
+        )
+        ident = screen_identity(panel)
+        self.assertNotIn("-2080", ident)
+        self.assertNotIn("-2152", ident)
+        self.assertIn("27MQ95FSHDRU (2)", ident)
+
+    def test_empty_serial_pin_survives_primary_origin_remap(self):
+        landscape = _screen(
+            name="27MQ95FSHDRU (1)",
+            manufacturer="WAN",
+            model="27MQ95FSHDRU",
+            width=1707,
+            height=960,
+            x=-640,
+            y=-1440,
+            primary=False,
+        )
+        portrait = _screen(
+            name="27MQ95FSHDRU (2)",
+            manufacturer="WAN",
+            model="27MQ95FSHDRU",
+            width=960,
+            height=1707,
+            x=-2080,
+            y=-2152,
+            primary=True,
+        )
+        vissles = _screen(
+            name="Vissles-M",
+            serial="18250023",
+            manufacturer="gn A/S",
+            model="Vissles-M",
+            width=1280,
+            height=720,
+            x=0,
+            y=0,
+            primary=False,
+        )
+        choice = screen_identity(portrait)
+        remapped = [
+            _screen(
+                name="27MQ95FSHDRU (1)",
+                manufacturer="WAN",
+                model="27MQ95FSHDRU",
+                width=1707,
+                height=960,
+                x=0,
+                y=0,
+                primary=True,
+            ),
+            _screen(
+                name="27MQ95FSHDRU (2)",
+                manufacturer="WAN",
+                model="27MQ95FSHDRU",
+                width=960,
+                height=1707,
+                x=-960,
+                y=-747,
+                primary=False,
+            ),
+            _screen(
+                name="Vissles-M",
+                serial="18250023",
+                manufacturer="gn A/S",
+                model="Vissles-M",
+                width=1280,
+                height=720,
+                x=1707,
+                y=0,
+                primary=False,
+            ),
+        ]
+        chosen = resolve_screen(choice, remapped)
+        self.assertEqual(chosen.name, "27MQ95FSHDRU (2)")
+        self.assertEqual(chosen.orientation, "portrait")
+        self.assertFalse(chosen.primary)
+
+    def test_legacy_origin_key_still_finds_panel_after_remap(self):
+        remapped = [
+            _screen(
+                name="27MQ95FSHDRU (1)",
+                manufacturer="WAN",
+                model="27MQ95FSHDRU",
+                width=1707,
+                height=960,
+                x=0,
+                y=0,
+                primary=True,
+            ),
+            _screen(
+                name="27MQ95FSHDRU (2)",
+                manufacturer="WAN",
+                model="27MQ95FSHDRU",
+                width=960,
+                height=1707,
+                x=-960,
+                y=-747,
+                primary=False,
+            ),
+        ]
+        chosen = resolve_screen("panel:WAN|27MQ95FSHDRU|portrait|-2080,-2152", remapped)
+        self.assertEqual(chosen.name, "27MQ95FSHDRU (2)")
+
     def test_primary_choice_follows_current_primary(self):
         screens = [
             _screen(name="A", serial="aaa", primary=False),

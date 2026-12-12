@@ -36,7 +36,7 @@ from .duration_widgets import (
 )
 from .lineup import TonightLineup, estimate_logo_appearances
 from .corner_map import CornerMap
-from .overlay_screen import PRIMARY_CHOICE, combo_choices, resolve_qscreen
+from .overlay_screen import PRIMARY_CHOICE, combo_choices, find_screen, live_screens, resolve_qscreen, screen_identity
 from .placement_mode import CORNERS, PlacementPolicy
 import json
 from .app_update import (
@@ -183,8 +183,8 @@ class Overlay(QWidget):
         horizontal = min(self.horizontal, max(0, area.width() - self.rendered.width()))
         vertical = min(self.vertical, max(0, area.height() - self.rendered.height()))
         self.saved_art_rect = anchored_rect(area, self.rendered.size(), self.anchor, horizontal, vertical)
-        self.move(self.saved_art_rect.x()-self.motion_margin, self.saved_art_rect.y()-self.motion_margin)
         self.bind_to_target_screen()
+        self.move(self.saved_art_rect.x()-self.motion_margin, self.saved_art_rect.y()-self.motion_margin)
 
     def set_animation(self, frame):
         self.motion_frame = frame
@@ -1271,9 +1271,15 @@ class Settings(QWidget):
         combo.clear()
         choice = getattr(self, 'overlay_screen_choice', PRIMARY_CHOICE)
         selected = 0
+        live_key = choice
+        if choice != PRIMARY_CHOICE:
+            infos = [info for _, info in live_screens(self.app)]
+            found = find_screen(choice, infos)
+            if found is not None:
+                live_key = screen_identity(found)
         for index, (key, label) in enumerate(combo_choices(self.app)):
             combo.addItem(label, key)
-            if key == choice:
+            if key == live_key:
                 selected = index
         combo.setCurrentIndex(selected)
         combo.blockSignals(blocked)
@@ -1293,15 +1299,15 @@ class Settings(QWidget):
         app.screenAdded.connect(self._on_overlay_screens_changed)
         app.screenRemoved.connect(self._on_overlay_screens_changed)
         for screen in app.screens():
-            screen.geometryChanged.connect(self.reposition_overlays)
+            screen.geometryChanged.connect(self._on_overlay_screens_changed)
 
     def _on_overlay_screens_changed(self, *_args):
         for screen in self.app.screens():
             try:
-                screen.geometryChanged.disconnect(self.reposition_overlays)
+                screen.geometryChanged.disconnect(self._on_overlay_screens_changed)
             except (TypeError, RuntimeError):
                 pass
-            screen.geometryChanged.connect(self.reposition_overlays)
+            screen.geometryChanged.connect(self._on_overlay_screens_changed)
         self._fill_overlay_screen_combo()
         self.reposition_overlays()
 

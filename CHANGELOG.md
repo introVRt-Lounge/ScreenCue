@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- House overlays stay on the chosen monitor. Tonight has an Overlay screen picker (Windows primary or a named display). Placement re-resolves on primary/hot-plug/geometry changes instead of sticking to a stale screen.
+- House overlays stay on the chosen monitor. Tonight has an Overlay screen picker (Windows primary or a named display). Placement re-resolves on primary/hot-plug/geometry changes instead of sticking to a stale screen. Empty-serial pins follow the panel name and fingerprint, not virtual-desktop origin, so a Windows primary hop does not drag overlays onto the new primary.
 
 ### Added
 
