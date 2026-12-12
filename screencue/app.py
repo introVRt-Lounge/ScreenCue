@@ -36,6 +36,7 @@ from .duration_widgets import (
 )
 from .lineup import TonightLineup, estimate_logo_appearances
 from .corner_map import CornerMap
+from .overlay_screen import PRIMARY_CHOICE, combo_choices, resolve_qscreen
 from .placement_mode import CORNERS, PlacementPolicy
 import json
 from .app_update import (
@@ -117,14 +118,34 @@ class Overlay(QWidget):
         self.anchor = 'bottom left'
         self.horizontal = 6
         self.vertical = 6
+        self.screen_provider = None
         self.rebuild_content()
+
+    def target_screen(self):
+        if callable(self.screen_provider):
+            screen = self.screen_provider()
+            if screen is not None:
+                return screen
+        return QApplication.primaryScreen()
+
+    def target_geometry(self):
+        screen = self.target_screen()
+        if screen is not None:
+            return screen.geometry()
+        return QApplication.primaryScreen().geometry()
+
+    def bind_to_target_screen(self):
+        screen = self.target_screen()
+        handle = self.windowHandle()
+        if screen is not None and handle is not None:
+            handle.setScreen(screen)
 
     def rebuild_content(self):
         # Determine the main-logo/title reference width independently of URL size.
         content = self.temporary_title if self.temporary_title is not None else self.subtitle
         baseline = compose(self.index, content, self.logo, self.server_url, self.url_size, heading_color=self.heading_color,heading_text=self.heading_text,custom_logo=self.custom_logo)
         reference = int(baseline.text('layout_width'))
-        area = QApplication.primaryScreen().geometry()
+        area = self.target_geometry()
         room = max(120, area.width() - self.horizontal - 6)
         max_width = max(160, int(room * reference / self.width_pixels))
         self.composition = compose(self.index, content, self.logo, self.server_url,
@@ -140,7 +161,7 @@ class Overlay(QWidget):
                                         Qt.AspectRatioMode.KeepAspectRatio,
                                         Qt.TransformationMode.SmoothTransformation)
         if self.custom_logo:
-            area = QApplication.primaryScreen().geometry()
+            area = self.target_geometry()
             if image.width()>area.width() or image.height()>area.height():
                 image = image.scaled(area.size(),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation)
             self.content_scale = image.width()/self.composition.width()
@@ -158,11 +179,12 @@ class Overlay(QWidget):
                     self.rendered.height() + 2*self.motion_margin)
 
     def apply_placement(self, area=None):
-        area = area if area is not None else QApplication.primaryScreen().geometry()
+        area = area if area is not None else self.target_geometry()
         horizontal = min(self.horizontal, max(0, area.width() - self.rendered.width()))
         vertical = min(self.vertical, max(0, area.height() - self.rendered.height()))
         self.saved_art_rect = anchored_rect(area, self.rendered.size(), self.anchor, horizontal, vertical)
         self.move(self.saved_art_rect.x()-self.motion_margin, self.saved_art_rect.y()-self.motion_margin)
+        self.bind_to_target_screen()
 
     def set_animation(self, frame):
         self.motion_frame = frame
@@ -263,6 +285,11 @@ class Settings(QWidget):
         self.timeline = Timeline()
         self.overlays = [Overlay('ScreenCue', DEFAULT_HOUSE_URL),
                          Overlay('UP NEXT', '')]
+        self.overlay_screen_choice = str(
+            self.preferences.value('appearance/overlay_screen', PRIMARY_CHOICE) or PRIMARY_CHOICE
+        )
+        for overlay in self.overlays:
+            overlay.screen_provider = self._overlay_qscreen
 
         self.interval_inputs = []
         self.duration_inputs = []
@@ -379,6 +406,15 @@ class Settings(QWidget):
         self.brand_preset_input.setCurrentIndex(max(0, preset_index))
         self.brand_preset_input.currentIndexChanged.connect(self._change_brand_preset)
         house.addRow('Brand', self.brand_preset_input)
+        self.overlay_screen_input = QComboBox()
+        self.overlay_screen_input.setAccessibleName('Overlay screen')
+        self.overlay_screen_input.setToolTip(
+            'Which monitor the house logo and announcement sit on. Windows primary follows the OS. '
+            'A named display stays put if Windows or Bigscreen reshuffles primary.'
+        )
+        self._fill_overlay_screen_combo()
+        self.overlay_screen_input.currentIndexChanged.connect(self._change_overlay_screen)
+        house.addRow('Overlay screen', self.overlay_screen_input)
         tonight.addLayout(house)
 
         tonight.addWidget(self._subsection_label('Lineup'))
@@ -551,7 +587,7 @@ class Settings(QWidget):
         self._arm_plex_session_baseline()
         self._sync_plex_poll_timer()
         self.refresh_timer_labels()
-        app.primaryScreen().geometryChanged.connect(self.reposition_overlays)
+        self._watch_overlay_screens()
 
     def tmdb_api_key(self) -> str:
         return str(self.preferences.value('integrations/tmdb_api_key', '') or '')
@@ -1224,6 +1260,51 @@ class Settings(QWidget):
                 cues.append(cue)
         self.tonight_preview.set_overlay_cues(cues, mode=MODE_SEQUENCE)
 
+    def _overlay_qscreen(self):
+        return resolve_qscreen(self.app, getattr(self, 'overlay_screen_choice', PRIMARY_CHOICE))
+
+    def _fill_overlay_screen_combo(self):
+        if not hasattr(self, 'overlay_screen_input'):
+            return
+        combo = self.overlay_screen_input
+        blocked = combo.blockSignals(True)
+        combo.clear()
+        choice = getattr(self, 'overlay_screen_choice', PRIMARY_CHOICE)
+        selected = 0
+        for index, (key, label) in enumerate(combo_choices(self.app)):
+            combo.addItem(label, key)
+            if key == choice:
+                selected = index
+        combo.setCurrentIndex(selected)
+        combo.blockSignals(blocked)
+
+    def _change_overlay_screen(self, *_args):
+        if not hasattr(self, 'overlay_screen_input'):
+            return
+        key = self.overlay_screen_input.currentData()
+        self.overlay_screen_choice = str(key or PRIMARY_CHOICE)
+        self.preferences.setValue('appearance/overlay_screen', self.overlay_screen_choice)
+        self.preferences.sync()
+        self.reposition_overlays()
+
+    def _watch_overlay_screens(self):
+        app = self.app
+        app.primaryScreenChanged.connect(self._on_overlay_screens_changed)
+        app.screenAdded.connect(self._on_overlay_screens_changed)
+        app.screenRemoved.connect(self._on_overlay_screens_changed)
+        for screen in app.screens():
+            screen.geometryChanged.connect(self.reposition_overlays)
+
+    def _on_overlay_screens_changed(self, *_args):
+        for screen in self.app.screens():
+            try:
+                screen.geometryChanged.disconnect(self.reposition_overlays)
+            except (TypeError, RuntimeError):
+                pass
+            screen.geometryChanged.connect(self.reposition_overlays)
+        self._fill_overlay_screen_combo()
+        self.reposition_overlays()
+
     def reposition_overlays(self, *args):
         for overlay in self.overlays:
             overlay.rebuild_content()
@@ -1524,8 +1605,11 @@ class Settings(QWidget):
                     overlay.apply_placement()
                     active.placement_applied = True
                     self.refresh_placement_preview(index)
+                else:
+                    overlay.apply_placement()
                 overlay.set_animation(animation_frame(index, overlay.animation_style, active.age, active.duration))
                 overlay.show()
+                overlay.bind_to_target_screen()
             else:
                 overlay.hide()
                 overlay.set_animation(None)

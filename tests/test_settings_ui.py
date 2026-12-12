@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QCheckBox,
+    QComboBox,
     QGridLayout,
     QLabel,
     QPushButton,
@@ -125,6 +126,22 @@ class SettingsUiTests(unittest.TestCase):
         self.assertFalse(self.window.plex_start_enabled.isChecked())
         self.assertTrue(hasattr(self.window, "plex_credits_logo_enabled"))
         self.assertTrue(self.window.plex_credits_logo_enabled.isChecked())
+
+    def test_overlay_screen_picker_defaults_to_windows_primary(self):
+        combo = self.window.overlay_screen_input
+        self.assertIsInstance(combo, QComboBox)
+        self.assertEqual(combo.currentData(), "primary")
+        self.assertGreaterEqual(combo.count(), 2)
+        combo.setCurrentIndex(1)
+        self.assertEqual(
+            str(self.window.preferences.value("appearance/overlay_screen")),
+            str(combo.currentData()),
+        )
+        overlay = self.window.overlays[0]
+        screen = overlay.target_screen()
+        self.assertIsNotNone(screen)
+        geo = overlay.target_geometry()
+        self.assertEqual(geo, screen.geometry())
 
     def test_tonight_page_has_section_labels(self):
         texts = [
