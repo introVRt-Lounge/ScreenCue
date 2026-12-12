@@ -1615,7 +1615,7 @@ class Settings(QWidget):
                     overlay.apply_placement()
                 overlay.set_animation(animation_frame(index, overlay.animation_style, active.age, active.duration))
                 overlay.show()
-                overlay.bind_to_target_screen()
+                overlay.apply_placement()
             else:
                 overlay.hide()
                 overlay.set_animation(None)
