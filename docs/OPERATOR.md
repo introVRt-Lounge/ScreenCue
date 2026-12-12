@@ -8,7 +8,7 @@ Windows only. Settings stay on this PC under `%LOCALAPPDATA%\ScreenCue` (never c
 2. On a **fresh** profile, complete the first-run wizard (house URL, brand upload or logo image URL, optional Advanced TMDB/Plex). Existing installs skip it. Finish leaves ScreenCue in the tray.
 3. **Click** the tray icon to **Start** the house clock (or Restart if already running). **Double-click** (or right-click → Settings) for the Settings window.
 4. **Tonight**
-   - House: Discord / invite URL (placeholder `discord.gg/your-invite`). Brand: ScreenCue default, introVRt preset, or custom upload on Logo pages.
+   - House: Discord / invite URL (placeholder `discord.gg/your-invite`). Brand: ScreenCue default, introVRt preset, or custom upload on Logo pages. **Overlay screen**: Windows primary, or pin overlays to one monitor so they stay put if Windows/Bigscreen changes primary.
    - Lineup: add films (drag to reorder). Optional **TMDB** / **Plex** fill - see [TMDB.md](TMDB.md), [PLEX.md](PLEX.md).
    - Announcement: heading, minutes before first film ends, enable checkbox, accent color.
    - Optional Plex: Start house clock on play; show logo during Plex end credits when markers exist.
