@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Tonight Run: large **RUNNING / PAUSED / STOPPED** status banner; tray tooltip and status-dot icon state whether popups will display (#107).
+- When a Plex session matches a Tonight lineup film, Plex drives the house clock fully (elapsed, pause, UP NEXT, credits) (#108).
+- During Plex end-credits logo hold, the house URL ripples every 30 seconds (#109).
+
 ### Fixed
 
 - House overlays stay on the chosen monitor. Tonight has an Overlay screen picker (Windows primary or a named display). Placement re-resolves on primary/hot-plug/geometry changes instead of sticking to a stale screen. Empty-serial pins follow the panel name and fingerprint, not virtual-desktop origin, so a Windows primary hop does not drag overlays onto the new primary.

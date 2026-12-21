@@ -87,6 +87,29 @@ class SettingsUiTests(unittest.TestCase):
         self.window.tray_start_house_clock()
         self.assertEqual(self.window.timeline.state, "running")
 
+    def test_house_status_banner_and_tray_follow_clock_state(self):
+        banner = self.window.house_status_banner
+        self.assertIsInstance(banner, QLabel)
+        self.assertIn("STOPPED", banner.text())
+        self.assertIn("will not display popups", banner.text().lower())
+        self.assertIn("STOPPED", self.window.tray.toolTip())
+        self.assertIn("no popups", self.window.tray.toolTip().lower())
+
+        self.window.start_timers()
+        self.assertIn("RUNNING", banner.text())
+        self.assertIn("will display popups", banner.text().lower())
+        self.assertIn("RUNNING", self.window.tray.toolTip())
+        self.assertIn("popups on", self.window.tray.toolTip().lower())
+
+        self.window.pause_timers()
+        self.assertIn("PAUSED", banner.text())
+        self.assertIn("will not display popups", banner.text().lower())
+        self.assertIn("PAUSED", self.window.tray.toolTip())
+
+        self.window.reset_timers()
+        self.assertIn("STOPPED", banner.text())
+        self.assertIn("STOPPED", self.window.tray.toolTip())
+
     def test_tray_double_click_cancels_start_opens_settings(self):
         self.window.hide()
         self.window.tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
