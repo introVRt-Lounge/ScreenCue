@@ -120,14 +120,20 @@ def active_movie_sessions(base_url: str, token: str) -> list[dict[str, Any]]:
         entry = _metadata_to_entry(item)
         session_key = str(item.get("sessionKey") or item.get("ratingKey") or entry.title)
         rating_key = item.get("ratingKey")
+        player = item.get("Player") or {}
+        if isinstance(player, list):
+            player = player[0] if player else {}
+        player_state = str(player.get("state") or "").strip().lower() or "playing"
         rows.append(
             {
                 "session_key": session_key,
                 "entry": entry,
                 "title": entry.title,
+                "year": entry.year,
                 "rating_key": str(rating_key) if rating_key is not None else None,
                 "view_offset_ms": _optional_int(item.get("viewOffset")),
                 "duration_ms": _optional_int(item.get("duration")),
+                "player_state": player_state,
             }
         )
     return rows

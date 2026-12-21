@@ -305,6 +305,15 @@ QLabel#SubsectionTitle {{
   background: transparent;
   margin-top: 6px;
 }}
+QLabel#HouseStatusBanner {{
+  font-size: 15px;
+  font-weight: 700;
+  color: {t["title"]};
+  background: {t["alt"]};
+  border: 1px solid {t["border"]};
+  border-radius: 6px;
+  padding: 10px 12px;
+}}
 QLabel#Muted {{
   color: {t["muted"]};
   background: transparent;

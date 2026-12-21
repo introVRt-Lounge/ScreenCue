@@ -38,6 +38,9 @@ from .lineup import TonightLineup, estimate_logo_appearances
 from .corner_map import CornerMap
 from .overlay_screen import PRIMARY_CHOICE, combo_choices, find_screen, live_screens, resolve_qscreen, screen_identity
 from .placement_mode import CORNERS, PlacementPolicy
+from .run_state import banner_text, tray_status_icon, tooltip_text
+from .plex_drive import apply_drive_to_state
+from .url_pulse import pulse_intensity
 import json
 from .app_update import (
     bootstrap_velopack,
@@ -119,6 +122,7 @@ class Overlay(QWidget):
         self.horizontal = 6
         self.vertical = 6
         self.screen_provider = None
+        self.url_pulse = 0.0
         self.rebuild_content()
 
     def target_screen(self):
@@ -219,12 +223,19 @@ class Overlay(QWidget):
         if frame is None:
             painter.setOpacity(self.selected_opacity * self._fade_factor)
             painter.drawImage(0, 0, self.rendered)
+            self._paint_url_pulse(painter, 0, 0, self._fade_factor)
             return
         margin = self.motion_margin
         if self.index == 0:
             painter.setOpacity(self.selected_opacity * frame.heading)
             painter.drawImage(QRectF(margin+frame.heading_offset[0], margin+frame.heading_offset[1],
                                      self.rendered.width(), self.rendered.height()), self.rendered)
+            self._paint_url_pulse(
+                painter,
+                margin + frame.heading_offset[0],
+                margin + frame.heading_offset[1],
+                frame.heading,
+            )
         else:
             reference = int(self.composition.text('layout_width'))
             split = max(1, round(int(self.composition.text('heading_height')) * self.content_scale))
@@ -236,6 +247,30 @@ class Overlay(QWidget):
                 painter.setOpacity(self.selected_opacity * alpha)
                 painter.drawImage(QRectF(margin+offset[0],margin+top+offset[1],self.rendered.width(),height),
                                   self.rendered,QRectF(0,top,self.rendered.width(),height))
+
+    def _paint_url_pulse(self, painter, origin_x, origin_y, base_alpha):
+        """Ripple the URL band during credits hold; no-op when pulse is quiet."""
+        pulse = float(getattr(self, 'url_pulse', 0.0) or 0.0)
+        if self.index != 0 or pulse <= 0.01 or self.rendered is None or self.rendered.isNull():
+            return
+        try:
+            top_ratio = float(self.composition.text('url_top_ratio') or '0.7')
+            height_ratio = float(self.composition.text('url_height_ratio') or '0.25')
+        except ValueError:
+            top_ratio, height_ratio = 0.7, 0.25
+        top = max(0, min(self.rendered.height() - 1, round(self.rendered.height() * top_ratio)))
+        height = max(1, min(self.rendered.height() - top, round(self.rendered.height() * height_ratio)))
+        scale = 1.0 + 0.12 * pulse
+        band_w = self.rendered.width() * scale
+        band_h = height * scale
+        dest = QRectF(
+            origin_x + (self.rendered.width() - band_w) / 2,
+            origin_y + top - (band_h - height) / 2,
+            band_w,
+            band_h,
+        )
+        painter.setOpacity(min(1.0, self.selected_opacity * base_alpha * (0.55 + 0.45 * pulse)))
+        painter.drawImage(dest, self.rendered, QRectF(0, top, self.rendered.width(), height))
 
 
 
@@ -468,8 +503,9 @@ class Settings(QWidget):
 
         self.plex_start_enabled = QCheckBox('Start house clock when Plex movie plays')
         self.plex_start_enabled.setToolTip(
-            'Opt-in. While the house clock is stopped, a new Plex movie session (poll) or '
-            'media.play webhook Starts ScreenCue. Not Bigscreen - only the configured Plex server.'
+            'Opt-in fallback when the playing movie is not on Tonight\'s lineup. '
+            'If a lineup film is playing in Plex, ScreenCue follows that film fully '
+            '(elapsed, pause, UP NEXT, credits) without this checkbox. Not Bigscreen.'
         )
         self.plex_start_enabled.setChecked(
             str(self.preferences.value('integrations/plex_start_enabled', 'false')).lower() in ('true', '1')
@@ -479,7 +515,7 @@ class Settings(QWidget):
         self.plex_credits_logo_enabled = QCheckBox('Show logo during Plex end credits')
         self.plex_credits_logo_enabled.setToolTip(
             'When Plex has end-credit markers for the playing movie, hold the house logo '
-            'on screen for that whole titles window. Quiet during the film body.'
+            'for that titles window and pulse the house URL every 30s. Quiet during the film body.'
         )
         self.plex_credits_logo_enabled.setChecked(
             str(self.preferences.value('integrations/plex_credits_logo_enabled', 'true')).lower()
@@ -489,6 +525,11 @@ class Settings(QWidget):
         tonight.addWidget(self.plex_credits_logo_enabled)
 
         tonight.addWidget(self._subsection_label('Run'))
+        self.house_status_banner = QLabel()
+        self.house_status_banner.setObjectName('HouseStatusBanner')
+        self.house_status_banner.setWordWrap(True)
+        self.house_status_banner.setAccessibleName('House clock status')
+        tonight.addWidget(self.house_status_banner)
         self.test_both_button = QPushButton('Test both overlays')
         self.test_both_button.setObjectName('PrimaryButton')
         self.test_both_button.setToolTip('Animated logo, 3-second hold, exit; 1-second gap; animated announcement, 3-second hold, exit. Timers are unchanged.')
@@ -506,7 +547,7 @@ class Settings(QWidget):
         for button in (self.start_button, self.pause_button, self.reset_button):
             transport.addWidget(button)
         tonight.addLayout(transport)
-        tip = QLabel('Start begins the house clock. Reset stops and restarts countdowns. Quit from the tray.')
+        tip = QLabel('Start begins the house clock. Pause holds popups. Reset stops. Quit from the tray.')
         tip.setObjectName('Muted')
         tip.setWordWrap(True)
         tonight.addWidget(tip)
@@ -548,8 +589,9 @@ class Settings(QWidget):
 
         # Custom pixmap icon (not live SystemIcons) - Windows blanks SystemIcons when assigned raw.
         self.tray = QSystemTrayIcon(app_icon(), self)
-        self.tray.setToolTip('ScreenCue - click to Start, double-click Settings')
         self._tray_click_timer = QTimer(self)
+        self._manual_pause_override = False
+        self._plex_drive_film_index = None
         self._tray_click_timer.setSingleShot(True)
         self._tray_click_timer.setInterval(280)
         self._tray_click_timer.timeout.connect(self.tray_start_house_clock)
@@ -571,6 +613,7 @@ class Settings(QWidget):
         self.tray.activated.connect(self.tray_activated)
         self.tray.show()
         self._refresh_plex_tray_action()
+        self._refresh_house_status()
         app.aboutToQuit.connect(self.cleanup)
         QTimer.singleShot(2500, self.check_for_updates_quiet)
         self.tick_timer = QTimer(self)
@@ -794,22 +837,21 @@ class Settings(QWidget):
     def _sync_plex_poll_timer(self):
         if not hasattr(self, 'plex_poll_timer'):
             return
-        want = self._plex_is_configured() and (
-            self._plex_start_is_enabled() or self._plex_credits_logo_is_enabled()
-        )
+        # Poll whenever Plex is configured: lineup match can fully drive the house clock.
+        want = self._plex_is_configured()
         if want:
             self.plex_poll_timer.start()
         else:
             self.plex_poll_timer.stop()
             self._apply_plex_credits_logo(False)
+            self._plex_drive_film_index = None
+            self._plex_drive_rating_key = None
 
     def _poll_plex(self):
         from . import plex
 
         start_on = self._plex_start_is_enabled()
         credits_on = self._plex_credits_logo_is_enabled()
-        if not start_on and not credits_on:
-            return
         base, token = self.plex_config()
         if not plex.configured(base, token):
             self._apply_plex_credits_logo(False)
@@ -818,19 +860,86 @@ class Settings(QWidget):
             rows = plex.active_movie_sessions(base, token)
         except plex.PlexError:
             return
-        if start_on and self.timeline.state == 'stopped':
-            known = getattr(self, '_plex_known_sessions', set())
-            current = {row['session_key'] for row in rows}
-            newcomers = current - known
-            self._plex_known_sessions = current
-            if newcomers:
-                self._start_from_plex(reason='Plex session')
-        elif start_on:
-            self._plex_known_sessions = {row['session_key'] for row in rows}
-        if credits_on:
-            self._update_plex_credits_logo(base, token, rows)
+        driven = self._apply_plex_lineup_drive(rows)
+        if not driven:
+            if start_on and self.timeline.state == 'stopped':
+                known = getattr(self, '_plex_known_sessions', set())
+                current = {row['session_key'] for row in rows}
+                newcomers = current - known
+                self._plex_known_sessions = current
+                if newcomers:
+                    self._start_from_plex(reason='Plex session')
+            elif start_on:
+                self._plex_known_sessions = {row['session_key'] for row in rows}
+            if credits_on:
+                self._update_plex_credits_logo(base, token, rows)
+            else:
+                self._apply_plex_credits_logo(False)
+        elif credits_on:
+            # Credits only for the matched lineup film when Plex is driving.
+            matched_key = getattr(self, '_plex_drive_rating_key', None)
+            matched_rows = [
+                row for row in rows if matched_key and str(row.get('rating_key')) == str(matched_key)
+            ]
+            self._update_plex_credits_logo(base, token, matched_rows or [])
         else:
             self._apply_plex_credits_logo(False)
+
+    def _apply_plex_lineup_drive(self, rows: list) -> bool:
+        """When a lineup film is in Plex, Plex drives elapsed/pause/UP NEXT fully."""
+        movies = list(getattr(self.lineup, 'movies', []) or [])
+        if not movies:
+            self._plex_drive_film_index = None
+            self._plex_drive_rating_key = None
+            return False
+        decision = apply_drive_to_state(
+            movies,
+            rows,
+            clock_state=self.timeline.state,
+            manual_pause_override=bool(getattr(self, '_manual_pause_override', False)),
+        )
+        if decision is None:
+            self._plex_drive_film_index = None
+            self._plex_drive_rating_key = None
+            return False
+        previous_index = getattr(self, '_plex_drive_film_index', None)
+        self._plex_drive_film_index = decision.film_index
+        self._plex_drive_rating_key = decision.rating_key
+        if decision.should_autostart:
+            self._start_from_plex(reason='Plex lineup')
+        # Sync clock to playback position.
+        self.timeline.elapsed = float(decision.elapsed_seconds)
+        # Refresh deadlines relative to new elapsed so intervals stay sane.
+        for index, interval in enumerate(self.timeline.intervals):
+            if interval > 0:
+                # Next due is the next multiple of interval after elapsed.
+                steps = int(self.timeline.elapsed // interval) + 1
+                self.timeline.deadlines[index] = steps * interval
+        if decision.announcement_title:
+            self.timeline.movie_title = decision.announcement_title
+            self.overlays[1].subtitle = decision.announcement_title
+            self.overlays[1].rebuild_content()
+        film = movies[decision.film_index]
+        if previous_index != decision.film_index or decision.should_autostart:
+            before = None
+            if hasattr(self, 'announce_before_end'):
+                before = int(self.announce_before_end.value())
+            else:
+                before = self.lineup.announce_before_end_minutes
+            self.timeline.configure_announce_before_end(film.runtime_minutes, before)
+        # Apply pause/running unless stopped mid-transition.
+        if self.timeline.state != 'stopped':
+            if decision.desired_state == 'paused' and self.timeline.state == 'running':
+                self.timeline.state = 'paused'
+            elif (
+                decision.desired_state == 'running'
+                and self.timeline.state == 'paused'
+                and not getattr(self, '_manual_pause_override', False)
+            ):
+                self.timeline.state = 'running'
+        self._plex_known_sessions = {row['session_key'] for row in rows}
+        self.refresh_timer_labels()
+        return True
 
     def _markers_for_rating_key(self, base: str, token: str, rating_key: str):
         from . import plex
@@ -869,6 +978,8 @@ class Settings(QWidget):
         """Hold house logo (overlay 0) while Plex reports end credits."""
         holding = bool(getattr(self, '_plex_credits_logo_hold', False))
         if want:
+            if not holding:
+                self._plex_credits_hold_started = time.monotonic()
             self._plex_credits_logo_hold = True
             active = self.timeline.active
             hold_seconds = max(float(self.timeline.durations[0]), 60.0)
@@ -879,6 +990,9 @@ class Settings(QWidget):
             return
         if holding:
             self._plex_credits_logo_hold = False
+            self._plex_credits_hold_started = None
+            if self.overlays:
+                self.overlays[0].url_pulse = 0.0
             active = self.timeline.active
             if active and active.index == 0 and not active.preview:
                 self.timeline.active = None
@@ -1519,6 +1633,8 @@ class Settings(QWidget):
         self.lineup.save(self.lineup_path)
         self._sync_announce_before_end()
         self._refresh_logo_count_hint()
+        self._sync_plex_poll_timer()
+        self._refresh_house_status()
         for index in range(len(self.overlays)):
             self.refresh_placement_preview(index)
 
@@ -1575,16 +1691,25 @@ class Settings(QWidget):
 
     def start_timers(self):
         self.tick()
+        self._manual_pause_override = False
         self.timeline.start()
         self.render_timeline()
 
     def pause_timers(self):
         self.tick()
+        before = self.timeline.state
         self.timeline.pause_resume()
+        # Operator Pause sticks until Resume even if Plex later reports playing.
+        if before == 'running' and self.timeline.state == 'paused':
+            self._manual_pause_override = True
+        elif before == 'paused' and self.timeline.state == 'running':
+            self._manual_pause_override = False
         self.refresh_timer_labels()
 
     def reset_timers(self):
         self.tick()
+        self._manual_pause_override = False
+        self._plex_drive_film_index = None
         self.timeline.reset()
         self.render_timeline()
 
@@ -1602,9 +1727,16 @@ class Settings(QWidget):
 
     def render_timeline(self):
         active = self.timeline.display_active
+        credits_hold = bool(getattr(self, '_plex_credits_logo_hold', False))
+        pulse = 0.0
+        if credits_hold:
+            started = getattr(self, '_plex_credits_hold_started', None)
+            if started is not None:
+                pulse = pulse_intensity(time.monotonic() - started)
         for index, overlay in enumerate(self.overlays):
             title = active.temporary_title if active and active.index == index else None
             overlay.set_temporary_title(title)
+            overlay.url_pulse = pulse if index == 0 and credits_hold else 0.0
             if active and active.index == index:
                 if not getattr(active, 'placement_applied', False) and index < len(self.placement_policies):
                     overlay.anchor = self.placement_policies[index].next_anchor()
@@ -1634,6 +1766,31 @@ class Settings(QWidget):
         self.start_button.setEnabled(self.timeline.state == 'stopped')
         self.pause_button.setEnabled(self.timeline.state != 'stopped')
         self.pause_button.setText('Resume' if self.timeline.state == 'paused' else 'Pause')
+        self._refresh_house_status()
+
+    def _house_status_film(self) -> tuple[str | None, int | None, int | None]:
+        movies = list(getattr(self.lineup, 'movies', []) or [])
+        if not movies:
+            title = (getattr(self.timeline, 'movie_title', '') or '').strip() or None
+            return title, None, None
+        index = getattr(self, '_plex_drive_film_index', None)
+        if index is None or not (0 <= int(index) < len(movies)):
+            index = 0
+        movie = movies[int(index)]
+        return movie.title, int(index), len(movies)
+
+    def _refresh_house_status(self):
+        state = getattr(self.timeline, 'state', 'stopped')
+        film_title, film_index, film_count = self._house_status_film()
+        if hasattr(self, 'house_status_banner'):
+            self.house_status_banner.setText(
+                banner_text(state, film_title=film_title, film_index=film_index, film_count=film_count)
+            )
+        if hasattr(self, 'tray'):
+            self.tray.setToolTip(
+                tooltip_text(state, film_title=film_title, film_index=film_index, film_count=film_count)
+            )
+            self.tray.setIcon(tray_status_icon(state))
 
     def hide_overlays(self):
         self.timeline.hide_all()

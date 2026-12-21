@@ -264,12 +264,22 @@ def compose(index, content, logo=None, url=DEFAULT_HOUSE_URL_PLACEHOLDER, url_si
     image.fill(Qt.GlobalColor.transparent)
     painter = QPainter(image)
     y = 0
-    for piece in pieces:
+    url_top = 0
+    for piece_index, piece in enumerate(pieces):
+        if piece_index == len(pieces) - 1:
+            url_top = y
         painter.drawImage((width-piece.width())//2, y, piece)
         y += piece.height()+gap
     painter.end()
     if not custom_logo:
+        # tight_image may crop; record ratios so pulse can find the URL band after scale.
+        full_h = max(1, image.height())
+        image.setText('url_top_ratio', f'{url_top / full_h:.6f}')
+        image.setText('url_height_ratio', f'{block.height() / full_h:.6f}')
         image = tight_image(image)
+    else:
+        image.setText('url_top_ratio', f'{url_top / max(1, height):.6f}')
+        image.setText('url_height_ratio', f'{block.height() / max(1, height):.6f}')
     image.setText('layout_width', str(baseline))
     if index == 1:
         image.setText('heading_height', str(core[0].height()))

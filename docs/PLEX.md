@@ -11,8 +11,9 @@ Leave Config URL/token blank to disable.
 | Config → Server URL + Token | How ScreenCue reaches PMS. **Test Plex** hits the authenticated server root. |
 | Tonight → **Plex** | Search movie hubs; fill title / year / **file duration** (better for announce-before-end than TMDB guesses). |
 | Tonight → **Plex now** | Operator click: import a movie that is currently playing on that PMS into the lineup. Does not Start the clock by itself. |
-| Tonight → **Start house clock when Plex movie plays** | Opt-in. While the house clock is **stopped**, a **new** movie session (5s poll) or a Plex Pass webhook Starts ScreenCue. |
-| Tonight → **Show logo during Plex end credits** | Opt-in (default on). When PMS has credit markers for the playing movie, hold the house logo for the **final** end-titles window (`viewOffset` inside that marker). Quiet during the film body; no-op if markers are missing. |
+| Tonight → **Start house clock when Plex movie plays** | Opt-in fallback. While the house clock is **stopped**, a **new** movie session (5s poll) or a Plex Pass webhook Starts ScreenCue when the session is **not** a Tonight lineup match. |
+| Tonight → **Show logo during Plex end credits** | Opt-in (default on). When PMS has credit markers for the playing movie, hold the house logo for the **final** end-titles window (`viewOffset` inside that marker). During the hold, the house URL ripples every 30s. Quiet during the film body; no-op if markers are missing. |
+| Tonight lineup match (automatic) | When an active Plex movie session matches a lineup row (`plex_rating_key`, else title+year), **Plex drives ScreenCue fully**: auto-Start, `elapsed` follows `viewOffset`, pause follows `Player.state` (manual Pause still overrides until Resume), UP NEXT / announce-before-end target that slot, credits markers only for that film. |
 
 ## Reachability (LAN / Tailscale)
 

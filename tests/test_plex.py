@@ -154,6 +154,8 @@ class PlexTests(unittest.TestCase):
         self.assertEqual(rows[0]["view_offset_ms"], 6_000_000)
         self.assertEqual(rows[0]["rating_key"], "99")
         self.assertEqual(rows[0]["duration_ms"], 6_540_000)
+        self.assertEqual(rows[0]["player_state"], "playing")
+        self.assertEqual(rows[0]["year"], 2011)
 
     def test_credits_markers_fetch(self):
         payload = {
