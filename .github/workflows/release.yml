@@ -312,11 +312,15 @@ jobs:
 
       # The "Sync screencue/app_version.py" step above only patches the CI checkout for
       # packaging; without this, main keeps whatever APP_VERSION was last hand-edited,
-      # forever drifting from the tag that actually shipped.
-      - name: Commit version bump back to main
+      # forever drifting from the tag that actually shipped. main requires the "ci"
+      # status check and github-actions[bot] has no bypass rights, so a direct push is
+      # rejected (GH006) - go through a PR and let auto-merge land it once ci is green.
+      - name: Open version-sync PR
         if: steps.ver.outputs.skip != 'true' && github.ref_type != 'tag'
         continue-on-error: true
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = "Stop"
           git config user.name "github-actions[bot]"
@@ -327,8 +331,17 @@ jobs:
             Write-Host "app_version.py already up to date; nothing to commit."
             exit 0
           }
-          git commit -m "chore: sync app_version.py to ${{ steps.ver.outputs.tag }} [skip ci]"
-          git push origin HEAD:main
+          $branch = "chore/sync-app-version-${{ steps.ver.outputs.tag }}"
+          git checkout -b $branch
+          git commit -m "chore: sync app_version.py to ${{ steps.ver.outputs.tag }}"
+          git push origin "HEAD:$branch"
+          gh pr create `
+            --repo "${{ github.repository }}" `
+            --base main `
+            --head $branch `
+            --title "chore: sync app_version.py to ${{ steps.ver.outputs.tag }}" `
+            --body "Auto-generated after publishing ${{ steps.ver.outputs.tag }}. Keeps the in-tree dev-run fallback version in sync with the released tag."
+          gh pr merge $branch --repo "${{ github.repository }}" --squash --auto
 
       # After notes land (avoids racing release:published before gh release edit).
       - name: Discord release ping
