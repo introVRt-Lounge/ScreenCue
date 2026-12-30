@@ -597,7 +597,15 @@ class Settings(QWidget):
         self._tray_click_timer.timeout.connect(self.tray_start_house_clock)
         menu = QMenu(self)
         menu.addAction('Settings', self.open_settings)
+        menu.addSeparator()
+        self.tray_pause_action = QAction('Pause', self)
+        self.tray_pause_action.triggered.connect(self.pause_timers)
+        menu.addAction(self.tray_pause_action)
+        self.tray_stop_action = QAction('Stop', self)
+        self.tray_stop_action.triggered.connect(self.tray_stop_house_clock)
+        menu.addAction(self.tray_stop_action)
         menu.addAction('Hide All', self.hide_overlays)
+        menu.addSeparator()
         self.plex_tray_action = QAction('Start when Plex plays', self)
         self.plex_tray_action.setCheckable(True)
         self.plex_tray_action.setChecked(self._plex_start_is_enabled())
@@ -1791,6 +1799,11 @@ class Settings(QWidget):
                 tooltip_text(state, film_title=film_title, film_index=film_index, film_count=film_count)
             )
             self.tray.setIcon(tray_status_icon(state))
+        if hasattr(self, 'tray_pause_action'):
+            self.tray_pause_action.setEnabled(state != 'stopped')
+            self.tray_pause_action.setText('Resume' if state == 'paused' else 'Pause')
+        if hasattr(self, 'tray_stop_action'):
+            self.tray_stop_action.setEnabled(state != 'stopped')
 
     def hide_overlays(self):
         self.timeline.hide_all()
@@ -1809,6 +1822,14 @@ class Settings(QWidget):
         self.start_timers()
         try:
             self.status.setText('House clock started from tray.')
+        except Exception:
+            pass
+
+    def tray_stop_house_clock(self):
+        """Tray menu: Stop (reset to idle)."""
+        self.reset_timers()
+        try:
+            self.status.setText('House clock stopped from tray.')
         except Exception:
             pass
 

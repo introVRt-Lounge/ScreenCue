@@ -1,7 +1,8 @@
 """Single source of truth for ScreenCue version strings."""
 
-# Semver for Velopack / tags (no leading v). Keep in sync with CHANGELOG.
-APP_VERSION = "0.7.0"
+# Semver for Velopack / tags (no leading v).
+# Synced to the released version by .github/workflows/release.yml after each release — do not hand-edit.
+APP_VERSION = "0.11.0"
 
 # Human-facing product name.
 APP_NAME = "ScreenCue"
