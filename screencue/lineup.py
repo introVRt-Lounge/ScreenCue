@@ -34,6 +34,7 @@ class MovieEntry:
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "kind": "movie",
             "title": self.title,
             "year": self.year,
             "runtime_minutes": self.runtime_minutes,
@@ -55,9 +56,56 @@ class MovieEntry:
         )
 
 
+ACTIVITY_SOURCES = frozenset({"manual", "api"})
+
+
+@dataclass
+class ActivityEntry:
+    """A non-movie lineup slot (games, Q&A, etc.) - advertised via UP NEXT but never Plex-driven."""
+
+    title: str
+    runtime_minutes: int | None = None
+    source: str = "manual"
+
+    def __post_init__(self):
+        self.title = (self.title or "").strip()
+        source = (self.source or "manual").strip().lower()
+        self.source = source if source in ACTIVITY_SOURCES else "manual"
+        if self.runtime_minutes is not None:
+            self.runtime_minutes = max(0, int(self.runtime_minutes))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "kind": "activity",
+            "title": self.title,
+            "runtime_minutes": self.runtime_minutes,
+            "source": self.source,
+        }
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any] | None) -> ActivityEntry:
+        data = raw or {}
+        return cls(
+            title=str(data.get("title") or ""),
+            runtime_minutes=_optional_int(data.get("runtime_minutes")),
+            source=str(data.get("source") or "manual"),
+        )
+
+
+LineupEntry = MovieEntry | ActivityEntry
+
+
+def _entry_from_dict(raw: dict[str, Any] | None) -> LineupEntry:
+    data = raw or {}
+    kind = str(data.get("kind") or "movie").strip().lower()
+    if kind == "activity":
+        return ActivityEntry.from_dict(data)
+    return MovieEntry.from_dict(data)
+
+
 @dataclass
 class TonightLineup:
-    movies: list[MovieEntry] = field(default_factory=list)
+    movies: list[LineupEntry] = field(default_factory=list)
     announce_before_end_minutes: int | None = None
     heading: str = "UP NEXT"
 
@@ -75,7 +123,7 @@ class TonightLineup:
         runtime = self.movies[0].runtime_minutes
         return runtime if runtime and runtime > 0 else None
 
-    def add(self, movie: MovieEntry) -> None:
+    def add(self, movie: LineupEntry) -> None:
         if movie.title:
             self.movies.append(movie)
 
@@ -91,7 +139,7 @@ class TonightLineup:
         movie = self.movies.pop(from_index)
         self.movies.insert(to_index, movie)
 
-    def replace(self, movies: Sequence[MovieEntry]) -> None:
+    def replace(self, movies: Sequence[LineupEntry]) -> None:
         self.movies = [m for m in movies if m.title]
 
     def to_dict(self) -> dict[str, Any]:
@@ -104,7 +152,7 @@ class TonightLineup:
     @classmethod
     def from_dict(cls, raw: dict[str, Any] | None) -> TonightLineup:
         data = raw or {}
-        movies = [MovieEntry.from_dict(item) for item in (data.get("movies") or [])]
+        movies = [_entry_from_dict(item) for item in (data.get("movies") or [])]
         movies = [m for m in movies if m.title]
         return cls(
             movies=movies,
@@ -113,7 +161,7 @@ class TonightLineup:
         )
 
     @classmethod
-    def from_movies(cls, movies: Iterable[MovieEntry]) -> TonightLineup:
+    def from_movies(cls, movies: Iterable[LineupEntry]) -> TonightLineup:
         return cls(movies=[m for m in movies if m.title])
 
     @classmethod

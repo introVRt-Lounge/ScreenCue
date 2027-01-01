@@ -28,6 +28,43 @@ class LineupTests(unittest.TestCase):
         self.assertEqual(restored.plex_rating_key, 217346)
         self.assertEqual(restored.source, "plex")
 
+    def test_activity_entry_round_trip(self):
+        activity = ln.ActivityEntry(title="VRChat games", runtime_minutes=45, source="manual")
+        raw = activity.to_dict()
+        self.assertEqual(raw["kind"], "activity")
+        restored = ln.ActivityEntry.from_dict(raw)
+        self.assertEqual(restored.title, "VRChat games")
+        self.assertEqual(restored.runtime_minutes, 45)
+        self.assertEqual(restored.source, "manual")
+
+    def test_lineup_from_dict_dispatches_mixed_entries(self):
+        raw = {
+            "movies": [
+                {"kind": "movie", "title": "Freaky Friday", "year": 2003},
+                {"kind": "activity", "title": "VRChat games", "runtime_minutes": 45},
+                {"title": "Legacy Movie"},  # no "kind" -> defaults to movie
+            ]
+        }
+        night = ln.TonightLineup.from_dict(raw)
+        self.assertIsInstance(night.movies[0], ln.MovieEntry)
+        self.assertIsInstance(night.movies[1], ln.ActivityEntry)
+        self.assertIsInstance(night.movies[2], ln.MovieEntry)
+
+    def test_announcement_title_surfaces_activity(self):
+        night = ln.TonightLineup.from_movies(
+            [
+                ln.MovieEntry("First", runtime_minutes=100),
+                ln.ActivityEntry("VRChat games", runtime_minutes=45),
+            ]
+        )
+        self.assertEqual(night.announcement_title(), "VRChat games")
+
+    def test_first_runtime_minutes_with_leading_activity(self):
+        with_runtime = ln.TonightLineup.from_movies([ln.ActivityEntry("Warmup", runtime_minutes=20)])
+        self.assertEqual(with_runtime.first_runtime_minutes(), 20)
+        without_runtime = ln.TonightLineup.from_movies([ln.ActivityEntry("Warmup")])
+        self.assertIsNone(without_runtime.first_runtime_minutes())
+
     def test_lineup_reorder_and_announcement_title(self):
         night = ln.TonightLineup.from_movies(
             [

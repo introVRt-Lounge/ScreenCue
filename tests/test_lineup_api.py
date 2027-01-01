@@ -57,6 +57,22 @@ class LineupApiTests(unittest.TestCase):
         self.assertEqual(self.night.movies[0].source, "api")
         self.assertEqual(self.night.announce_before_end_minutes, 8)
 
+    def test_put_round_trips_activity_entry(self):
+        body = {
+            "movies": [
+                {"title": "Beta", "runtime_minutes": 100, "source": "manual"},
+                {"kind": "activity", "title": "VRChat games", "runtime_minutes": 45},
+            ],
+            "announce_before_end_minutes": 8,
+            "heading": "UP NEXT",
+        }
+        updated = self._json("PUT", "/v1/lineup", body)
+        self.assertEqual(updated["movies"][1]["kind"], "activity")
+        self.assertEqual(updated["movies"][1]["title"], "VRChat games")
+        fetched = self._json("GET", "/v1/lineup")
+        self.assertEqual(fetched["movies"][1]["kind"], "activity")
+        self.assertEqual(self.night.movies[1].title, "VRChat games")
+
     def test_plex_webhook_endpoint(self):
         seen = []
 

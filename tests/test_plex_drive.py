@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from screencue.lineup import MovieEntry
+from screencue.lineup import ActivityEntry, MovieEntry
 from screencue.plex_drive import (
     DriveDecision,
     apply_drive_to_state,
@@ -114,6 +114,38 @@ class PlexDriveTests(unittest.TestCase):
         rows[0]["player_state"] = "playing"
         held = apply_drive_to_state(lineup, rows, clock_state="paused", manual_pause_override=True)
         self.assertEqual(held.desired_state, "paused")
+
+    def test_activity_entry_never_matched_even_by_coincidental_title(self):
+        lineup = [
+            _movie(title="A", plex_rating_key=10, runtime_minutes=90),
+            ActivityEntry(title="VRChat games", runtime_minutes=45),
+        ]
+        rows = [
+            _session(
+                rating_key=None,
+                title="VRChat games",
+                year=None,
+                entry=ActivityEntry(title="VRChat games"),
+            )
+        ]
+        self.assertIsNone(match_lineup_session(lineup, rows))
+
+    def test_announcement_shows_trailing_activity_title(self):
+        lineup = [
+            _movie(title="A", plex_rating_key=10, runtime_minutes=90),
+            ActivityEntry(title="VRChat games", runtime_minutes=45),
+        ]
+        rows = [
+            _session(
+                rating_key="10",
+                view_offset_ms=1_800_000,
+                player_state="playing",
+                entry=_movie(title="A", plex_rating_key=10),
+            )
+        ]
+        decision = apply_drive_to_state(lineup, rows, clock_state="stopped", manual_pause_override=False)
+        self.assertEqual(decision.film_index, 0)
+        self.assertEqual(decision.announcement_title, "VRChat games")
 
     def test_up_next_title_is_next_film(self):
         lineup = [

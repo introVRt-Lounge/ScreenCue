@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .duration_widgets import make_hm_edit, minutes_to_qtime, qtime_to_minutes
-from .lineup import MovieEntry, TonightLineup
+from .lineup import ActivityEntry, LineupEntry, MovieEntry, TonightLineup
 
 
 class TonightLineupWidget(QWidget):
@@ -95,6 +95,13 @@ class TonightLineupWidget(QWidget):
         self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_button.setToolTip("Rare: most nights are one or two films")
         footer.addWidget(self.add_button)
+        self.add_activity_button = QPushButton("+ Add activity")
+        self.add_activity_button.setFlat(True)
+        self.add_activity_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_activity_button.setToolTip(
+            "A non-movie item (games, Q&A, etc.) - shown in UP NEXT when it's next."
+        )
+        footer.addWidget(self.add_activity_button)
         self.plex_now_button = QPushButton("Plex now")
         self.plex_now_button.setFlat(True)
         self.plex_now_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -110,6 +117,7 @@ class TonightLineupWidget(QWidget):
         root.addLayout(footer)
 
         self.add_button.clicked.connect(self._add_blank)
+        self.add_activity_button.clicked.connect(self._add_blank_activity)
         self.search_button.clicked.connect(self._search_tmdb)
         self.plex_search_button.clicked.connect(self._search_plex)
         self.plex_now_button.clicked.connect(self._import_plex_now)
@@ -140,14 +148,16 @@ class TonightLineupWidget(QWidget):
     def _selected_row(self) -> int:
         return self.list.currentRow()
 
-    def _selected_movie(self) -> MovieEntry | None:
+    def _selected_movie(self) -> LineupEntry | None:
         row = self._selected_row()
         if 0 <= row < len(self._lineup.movies):
             return self._lineup.movies[row]
         return None
 
-    def _item_label(self, movie: MovieEntry) -> str:
+    def _item_label(self, movie: LineupEntry) -> str:
         runtime = f" · {movie.runtime_minutes}m" if movie.runtime_minutes else ""
+        if isinstance(movie, ActivityEntry):
+            return f"{movie.title or '(untitled)'} · Activity{runtime}"
         year = f" ({movie.year})" if movie.year else ""
         return f"{movie.title or '(untitled)'}{year}{runtime}"
 
@@ -173,10 +183,10 @@ class TonightLineupWidget(QWidget):
         self.changed.emit()
 
     def _sync_order_from_list(self) -> None:
-        movies: list[MovieEntry] = []
+        movies: list[LineupEntry] = []
         for index in range(self.list.count()):
             movie = self.list.item(index).data(Qt.ItemDataRole.UserRole)
-            if isinstance(movie, MovieEntry):
+            if isinstance(movie, (MovieEntry, ActivityEntry)):
                 movies.append(movie)
         if movies != self._lineup.movies:
             self._lineup.movies = movies
@@ -206,10 +216,14 @@ class TonightLineupWidget(QWidget):
             self._clear_editor()
             self._set_editor_enabled(False)
             return
+        is_movie = isinstance(movie, MovieEntry)
         self._set_editor_enabled(True)
+        self.year_edit.setEnabled(is_movie)
+        self.search_button.setEnabled(is_movie)
+        self.plex_search_button.setEnabled(is_movie)
         self._loading = True
         self.title_edit.setText(movie.title)
-        self.year_edit.setText("" if movie.year is None else str(movie.year))
+        self.year_edit.setText("" if not is_movie or movie.year is None else str(movie.year))
         self.runtime_edit.setTime(minutes_to_qtime(movie.runtime_minutes or 0))
         from_api = movie.source in ("tmdb", "api", "plex")
         self.runtime_edit.setEnabled(not from_api)
@@ -218,7 +232,7 @@ class TonightLineupWidget(QWidget):
                 "tmdb": "TMDB",
                 "api": "API",
                 "plex": "Plex",
-            }.get(movie.source, "")
+            }.get(movie.source, "" if is_movie else "Activity")
         )
         self._loading = False
 
@@ -230,8 +244,9 @@ class TonightLineupWidget(QWidget):
             return
         movie = self._lineup.movies[row]
         movie.title = self.title_edit.text().strip()
-        year_text = self.year_edit.text().strip()
-        movie.year = int(year_text) if year_text.isdigit() else None
+        if isinstance(movie, MovieEntry):
+            year_text = self.year_edit.text().strip()
+            movie.year = int(year_text) if year_text.isdigit() else None
         if movie.source == "manual":
             minutes = qtime_to_minutes(self.runtime_edit.time())
             movie.runtime_minutes = minutes or None
@@ -243,6 +258,12 @@ class TonightLineupWidget(QWidget):
 
     def _add_blank(self) -> None:
         self._lineup.add(MovieEntry(title="New film", source="manual"))
+        self._reload_list(select=len(self._lineup.movies) - 1)
+        self.title_edit.setFocus()
+        self.title_edit.selectAll()
+
+    def _add_blank_activity(self) -> None:
+        self._lineup.add(ActivityEntry(title="New activity", source="manual"))
         self._reload_list(select=len(self._lineup.movies) - 1)
         self.title_edit.setFocus()
         self.title_edit.selectAll()
@@ -433,7 +454,7 @@ class TonightLineupWidget(QWidget):
         if 0 <= row < len(playing):
             self._apply_entry(playing[row])
 
-    def _apply_entry(self, entry: MovieEntry) -> None:
+    def _apply_entry(self, entry: LineupEntry) -> None:
         selected = self._selected_row()
         if selected < 0:
             self._lineup.add(entry)

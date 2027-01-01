@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Sequence
 
-from .lineup import MovieEntry
+from .lineup import LineupEntry, MovieEntry
 
 _TITLE_NOISE = re.compile(r"[^a-z0-9]+")
 
@@ -30,7 +30,7 @@ def normalize_title(title: str | None) -> str:
 
 
 def match_lineup_session(
-    lineup: Sequence[MovieEntry],
+    lineup: Sequence[LineupEntry],
     sessions: Sequence[dict],
 ) -> int | None:
     """Return lineup index for the best matching active movie session, or None."""
@@ -52,11 +52,13 @@ def match_lineup_session(
     return candidates[0][1]
 
 
-def _match_one(lineup: Sequence[MovieEntry], row: dict) -> int | None:
+def _match_one(lineup: Sequence[LineupEntry], row: dict) -> int | None:
     rating_key = row.get("rating_key")
     if rating_key is not None and str(rating_key).strip():
         key = str(rating_key).strip()
         for index, movie in enumerate(lineup):
+            if not isinstance(movie, MovieEntry):
+                continue
             if movie.plex_rating_key is not None and str(movie.plex_rating_key) == key:
                 return index
     title = normalize_title(row.get("title") or getattr(row.get("entry"), "title", ""))
@@ -71,6 +73,8 @@ def _match_one(lineup: Sequence[MovieEntry], row: dict) -> int | None:
     if not title:
         return None
     for index, movie in enumerate(lineup):
+        if not isinstance(movie, MovieEntry):
+            continue
         if normalize_title(movie.title) != title:
             continue
         if year_i is not None and movie.year is not None and int(movie.year) != year_i:
@@ -80,7 +84,7 @@ def _match_one(lineup: Sequence[MovieEntry], row: dict) -> int | None:
 
 
 def apply_drive_to_state(
-    lineup: Sequence[MovieEntry],
+    lineup: Sequence[LineupEntry],
     sessions: Sequence[dict],
     *,
     clock_state: str,
@@ -122,7 +126,7 @@ def apply_drive_to_state(
     )
 
 
-def _session_for_index(lineup: Sequence[MovieEntry], sessions: Sequence[dict], index: int) -> dict | None:
+def _session_for_index(lineup: Sequence[LineupEntry], sessions: Sequence[dict], index: int) -> dict | None:
     movie = lineup[index]
     # Prefer the session that matched this index (rating key first).
     if movie.plex_rating_key is not None:

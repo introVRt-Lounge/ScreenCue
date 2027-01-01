@@ -18,6 +18,12 @@ Operator guides: [OPERATOR.md](OPERATOR.md), [TMDB.md](TMDB.md), [PLEX.md](PLEX.
 
 Returns the current Tonight lineup (`movies`, `announce_before_end_minutes`, `heading`).
 
+Each entry in `movies` carries a `"kind"` field: `"movie"` (default when omitted,
+for back-compat with older integrations) or `"activity"` for a non-movie slot
+(games, Q&A, etc.) that's still advertised via UP NEXT but never Plex-driven.
+Activity entries only have `title`, `runtime_minutes`, and `source` - no
+`year`, `tmdb_id`, or `plex_rating_key`.
+
 ### `POST /v1/plex/webhook`
 
 Optional Plex Pass webhook target. Accepts JSON or Plex multipart (`payload` part). When Tonight has **Start house clock when Plex movie plays** enabled and the event is `media.play` / `playback.started` for a movie, ScreenCue Starts the house clock (only if currently stopped).
@@ -45,6 +51,12 @@ Replace the lineup. Example:
       "runtime_minutes": 136,
       "source": "plex",
       "plex_rating_key": 217346
+    },
+    {
+      "kind": "activity",
+      "title": "VRChat games",
+      "runtime_minutes": 45,
+      "source": "manual"
     }
   ],
   "announce_before_end_minutes": 10,
